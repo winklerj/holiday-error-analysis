@@ -1,0 +1,18 @@
+[
+  {"id": "grill-set", "name": "Deluxe Grill Set", "price_usd": 90, "arrives": "2026-12-15", "waterproof": false, "description": "Five stainless grilling tools in a carry case."},
+  {"id": "desk-plant", "name": "Desk Plant Kit", "price_usd": 25, "arrives": "2027-01-03", "waterproof": false, "description": "Ceramic pot, soil and succulent seeds."},
+  {"id": "run-watch", "name": "Trail Running Watch", "price_usd": 120, "arrives": "2026-12-10", "waterproof": false, "description": "GPS watch with heart-rate tracking."},
+  {"id": "mug", "name": "Ceramic Mug", "price_usd": 18, "arrives": "2026-12-08", "waterproof": false, "description": "12 oz stoneware mug."},
+  {"id": "candle", "name": "Soy Candle Trio", "price_usd": 32, "arrives": "2026-12-12", "waterproof": false, "description": "Three scented candles."},
+  {"id": "blanket", "name": "Knit Throw Blanket", "price_usd": 55, "arrives": "2026-12-22", "waterproof": false, "description": "50 x 60 inch cotton throw."},
+  {"id": "earbuds", "name": "Wireless Earbuds", "price_usd": 79, "arrives": "2026-12-09", "waterproof": false, "description": "Bluetooth earbuds with a charging case."},
+  {"id": "speaker", "name": "Pocket Speaker", "price_usd": 45, "arrives": "2026-12-28", "waterproof": true, "description": "Small Bluetooth speaker."},
+  {"id": "journal", "name": "Linen Journal", "price_usd": 16, "arrives": "2026-12-07", "waterproof": false, "description": "Lined notebook with a linen cover."},
+  {"id": "coffee", "name": "Coffee Sampler", "price_usd": 28, "arrives": "2026-12-23", "waterproof": false, "description": "Four bags of whole-bean coffee."},
+  {"id": "chocolate", "name": "Chocolate Box", "price_usd": 22, "arrives": "2026-12-26", "waterproof": false, "description": "Assorted dark and milk chocolates."},
+  {"id": "puzzle", "name": "1000-Piece Puzzle", "price_usd": 20, "arrives": "2026-12-11", "waterproof": false, "description": "Winter village scene."},
+  {"id": "bottle", "name": "Insulated Water Bottle", "price_usd": 35, "arrives": "2026-12-14", "waterproof": false, "description": "24 oz steel bottle."},
+  {"id": "scarf", "name": "Wool Scarf", "price_usd": 48, "arrives": "2027-01-06", "waterproof": false, "description": "Lambswool scarf in grey."},
+  {"id": "instant-cam", "name": "Instant Camera", "price_usd": 85, "arrives": "2026-12-24", "waterproof": false, "description": "Prints photos on the spot. Film sold separately."},
+  {"id": "cookbook", "name": "Weeknight Cookbook", "price_usd": 30, "arrives": "2026-12-18", "waterproof": false, "description": "100 dinner recipes."}
+]

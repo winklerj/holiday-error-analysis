@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Gift bot trace review</title>
+<style>
+:root{--user:#2563eb;--bot:#15803d;--think:#9333ea;--note:#f59e0b;--sugg:#8b5cf6}
+*{box-sizing:border-box}body{margin:0;font:15px/1.55 system-ui,sans-serif;color:#1f2937;background:#f6f7f9}
+header{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid #e5e7eb;padding:8px 16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button,select{font:inherit;font-size:13px;padding:5px 10px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;cursor:pointer}
+button.on{background:#1f2937;color:#fff;border-color:#1f2937}button.done{background:#15803d;color:#fff;border-color:#15803d}
+.spacer{flex:1}.muted{color:#6b7280;font-size:13px}
+#banner{display:none;background:#fef3c7;padding:6px 16px;font-size:13px}
+main{padding:20px 16px 80px;max-width:1400px;margin:auto}
+.layout{display:flex;gap:20px;align-items:flex-start}.body{flex:1;max-width:720px;min-width:0}
+#margin{width:240px;flex:none;position:relative}
+#ref{width:340px;flex:none;position:sticky;top:64px;max-height:calc(100vh - 80px);overflow:auto;background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:10px;font-size:12px}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #e5e7eb;padding:3px 5px;text-align:left;vertical-align:top}
+.badge{display:inline-block;font-size:12px;background:#e5e7eb;border-radius:4px;padding:1px 7px;margin-right:5px}
+.badge.flag{background:#fde68a}
+.turn{background:#fff;border:1px solid #e5e7eb;border-left:4px solid;border-radius:6px;padding:10px 14px;margin:14px 0}
+.turn h4{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+.user{border-left-color:var(--user)}.user h4{color:var(--user)}
+.bot{border-left-color:var(--bot)}.bot h4{color:var(--bot)}
+.think{border-left-color:var(--think);background:#faf5ff}.think summary{color:var(--think);font-size:12px;cursor:pointer}
+.think .text{font-style:italic;white-space:pre-wrap}
+.tool{border-left-color:#b45309;margin:6px 0}.tool h4{color:#b45309}
+.text p{margin:6px 0;white-space:pre-wrap}.text ul{margin:6px 0;padding-left:20px}
+pre{white-space:pre-wrap;font-size:12px}
+mark{background:#fde68a;cursor:pointer}mark.sugg{background:#ede9fe;border:1px dashed var(--sugg)}
+mark.pending{background:#fdba74}mark.hot{outline:2px solid #111}
+.mnote{position:absolute;width:100%;background:#fff;border:1px solid #e5e7eb;border-left:4px solid var(--note);border-radius:6px;padding:6px 8px;font-size:13px}
+.mnote.sugg{border-left-color:var(--sugg)}.mnote.hot{outline:2px solid #111}
+.mnote q{display:block;color:#6b7280;font-size:12px;max-height:2.8em;overflow:hidden}
+.mnote .acts{visibility:hidden}.mnote:hover .acts,.mnote.sugg .acts{visibility:visible}
+#pop{display:none;position:absolute;z-index:10;background:#fff;border:1px solid #94a3b8;border-radius:8px;padding:8px;box-shadow:0 6px 20px #0003}
+#pop input{width:320px;font:inherit;padding:5px}
+.blocks{display:flex;flex-wrap:wrap;gap:8px}.block{background:#fff;border:2px solid var(--note);border-radius:8px;padding:8px;min-width:200px}
+.block li{cursor:pointer}svg{background:#fff;border:1px solid #e5e7eb;border-radius:8px;width:100%;height:70vh}
+#tip{display:none;position:fixed;z-index:20;background:#111;color:#fff;font-size:12px;padding:6px 9px;border-radius:5px;max-width:320px;pointer-events:none}
+@media(max-width:1200px){.layout{flex-wrap:wrap}#ref{width:100%;position:static;max-height:300px}}
+</style></head><body>
+<header>
+ <button data-view="trace" class="on">Trace</button><button data-view="map">Map</button><button data-view="progress">Progress</button>
+ <span class="spacer"></span>
+ <select id="scope"><option value="sample">Sample</option><option value="all">All traces</option></select>
+ <button id="prev">&larr;</button><span id="pos" class="muted"></span><button id="next">&rarr;</button>
+ <input id="jump" placeholder="Jump to q001" size="12">
+ <span id="count" class="muted"></span><span id="saved" class="muted"></span>
+</header>
+<div id="banner"></div><main id="main"></main>
+<div id="pop"><div class="muted">Note, then Enter. Esc cancels.</div><input id="popin"></div><div id="tip"></div>
+<script>
+const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const get=n=>fetch('/api/'+n).then(r=>{if(!r.ok)throw Error(n);return r.json()});
+const post=(n,b)=>fetch('/api/'+n,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>{if(!r.ok)throw Error(n)});
+let D,T,graph,samples,ann,patterns,sugg,view='trace',cur=null,pending=null,flags={};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const rec=id=>ann[id]||{reviewed:false,notes:[]};
+const ids=()=>$('#scope').value==='all'?D.traces.map(t=>t.id):samples.map(s=>s.id);
+const backupKey=()=>'review:'+D.dataset;
+let saveChain=Promise.resolve();
+function persist(){
+ localStorage.setItem(backupKey(),JSON.stringify(ann));
+ const snap=structuredClone(ann);$('#saved').textContent='saving…';
+ return saveChain=saveChain.then(()=>post('annotations',snap)).then(()=>$('#saved').textContent='saved')
+  .catch(()=>{$('#saved').textContent='SAVE FAILED (kept in browser backup)'});
+}
+function edit(id,fn){const r=structuredClone(rec(id));fn(r);if(r.reviewed||r.notes.length)ann[id]=r;else delete ann[id];persist();render()}
+
+// Minimal markdown on escaped text: bold, bullets, simple tables.
+function md(src){
+ const inline=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');let out='',list=[],para=[],tab=[];
+ const flush=()=>{if(para.length)out+=`<p>${para.map(inline).join('\n')}</p>`;if(list.length)out+=`<ul>${list.map(l=>`<li>${inline(l)}</li>`).join('')}</ul>`;
+  if(tab.length)out+='<table>'+tab.filter(r=>!/^[\s|:-]+$/.test(r)).map(r=>'<tr>'+r.trim().replace(/^\||\|$/g,'').split('|').map(c=>`<td>${inline(c.trim())}</td>`).join('')+'</tr>').join('')+'</table>';para=[];list=[];tab=[]};
+ for(const line of src.split('\n')){
+  if(/^\s*[-*] /.test(line)){if(para.length||tab.length)flush();list.push(line.replace(/^\s*[-*] /,''))}
+  else if(/^\s*\|/.test(line)){if(para.length||list.length)flush();tab.push(line)}
+  else if(!line.trim())flush(); else{if(list.length||tab.length)flush();para.push(line)}
+ }flush();return out;
+}
+// Anchors are (field, quote, occurrence) against the rendered textContent.
+function nth(text,q,n){let i=-1;for(let k=0;k<=n;k++){i=text.indexOf(q,i+1);if(i<0)return -1}return i}
+function wrap(el,start,end,cls,id){
+ const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),hits=[];let off=0,n;
+ while(n=w.nextNode()){const a=Math.max(start-off,0),b=Math.min(end-off,n.length);if(a<b)hits.push([n,a,b]);off+=n.length}
+ return hits.map(([node,a,b])=>{const t=node.splitText(a);t.splitText(b-a);const m=document.createElement('mark');m.className=cls;m.dataset.id=id;t.replaceWith(m);m.append(t);return m});
+}
+const percentile=(arr,v)=>Math.round(100*arr.filter(x=>x<v).length/arr.length);
+function outliers(t){return [['query',x=>x.query.length],['reply',x=>x.response.length],['reasoning',x=>(x.reasoning||'').length]].flatMap(([name,f])=>{
+ const all=D.traces.map(f),v=f(t),below=percentile(all,v),above=Math.round(100*all.filter(x=>x>v).length/all.length);
+ return below>=95?[`${name} longer than ${below}%`]:above>=95?[`${name} shorter than ${above}%`]:[]})}
+
+function resultHtml(r){
+ if(r.options)return `<table><tr><th>Method</th><th>$</th><th>Arrives</th><th>Meets deadline</th></tr>${r.options.map(o=>`<tr><td>${esc(o.method)}</td><td>${o.price_usd}</td><td>${esc(o.arrives)}</td><td>${'meets_deadline' in o?(o.meets_deadline?'yes':'no'):'—'}</td></tr>`).join('')}</table>`;
+ return `<pre>${esc(r.policy||JSON.stringify(r,null,1))}</pre>`;
+}
+function renderTrace(){
+ const t=T[cur],r=rec(cur),why=samples.find(s=>s.id===cur);
+ $('#main').innerHTML=`<div class="layout"><div class="body">
+  <h2 style="margin:0">${esc(t.id)}</h2>
+  <div><span class="badge">${esc(t.feature)}</span><span class="badge">${esc(t.recipient)}</span><span class="badge">${esc(t.scenario)}</span>
+  ${outliers(t).map(f=>`<span class="badge flag">${f}</span>`).join('')}<span class="muted">${why?esc(why.why):'not in sample'}</span></div>
+  <details class="muted"><summary>System prompt (same on every trace)</summary><pre>${esc(D.system_prompt)}</pre></details>
+  <div class="turn user"><h4>Shopper</h4><div class="text" data-field="query">${md(t.query)}</div></div>
+  ${t.outcome&&t.outcome!=='answered'?`<p class="badge flag">No final reply: ${esc(t.outcome)}</p>`:''}
+  ${t.scenario==='OUT_OF_SCOPE'&&D.tools.length?'<p class="muted">“Out of scope” was written for run1, which had no tools. Some of these can now be answered.</p>':''}
+  ${(t.steps||[]).map((s,i)=>`${s.reasoning?`<details class="turn think"><summary>Reasoning before tool call ${i+1}</summary><div class="text" data-field="reason${i}">${esc(s.reasoning)}</div></details>`:''}
+   ${s.content?`<div class="turn bot"><h4>Assistant (before tools)</h4><div class="text" data-field="say${i}">${md(s.content)}</div></div>`:''}
+   ${s.calls.map((c,j)=>`<div class="turn tool"><h4>Tool: ${esc(c.name)}</h4><div class="text" data-field="tool${i}-${j}"><code>${esc(c.arguments)}</code>${resultHtml(c.result)}</div></div>`).join('')}`).join('')}
+  <details class="turn think" id="think"><summary>Model reasoning</summary><div class="text" data-field="reasoning">${esc(t.reasoning||'')}</div></details>
+  <div class="turn bot"><h4>Assistant</h4><div class="text" data-field="response">${md(t.response)}</div></div>
+  <button id="whole">Note on whole trace (N)</button>
+  <button id="rev" class="${r.reviewed?'done':''}">${r.reviewed?'Reviewed ✓ (R)':'Mark reviewed (R)'}</button>
+  <p class="muted">Select text to attach a note. Note the first thing that went wrong. Mark every trace you finish as reviewed, including ones with no problem.</p>
+ </div><div id="margin"></div>
+ <aside id="ref"><b>Today: ${esc(D.today)}</b><table><tr><th>Product</th><th>$</th><th>Arrives</th><th>Water&shy;proof</th></tr>
+ ${D.catalog.map(p=>`<tr><td><b>${esc(p.name)}</b><br>${esc(p.description)}</td><td>${p.price_usd}</td><td>${esc(p.arrives)}</td><td>${p.waterproof?'yes':'no'}</td></tr>`).join('')}</table>${Object.keys(D.store_rules).length?`<p><b>Store rules</b></p>${Object.entries(D.store_rules).map(([k,v])=>`<p><b>${esc(k)}</b>: ${esc(v)}</p>`).join('')}`:''}</aside></div>`;
+ const items=[...r.notes.map(n=>({...n,kind:'note'})),...sugg.filter(s=>s.record_id===cur).map(s=>({...s,kind:'sugg'}))];
+ for(const it of items){
+  if(it.field==='trace')continue;
+  const el=$(`[data-field="${it.field}"]`);if(!el)continue;const i=nth(el.textContent,it.quote,it.occurrence);
+  if(i>=0){wrap(el,i,i+it.quote.length,it.kind==='sugg'?'sugg':'',it.id);const box=el.closest('details');if(box)box.open=true}
+ }
+ for(const it of items){
+  const d=document.createElement('div');d.className='mnote '+(it.kind==='sugg'?'sugg':'');d.dataset.id=it.id;
+  d.innerHTML=(it.kind==='sugg'?`<span class="badge">agent suggestion: ${esc(it.mode)}</span>`:'')+
+   `<q>${it.field==='trace'?'whole trace':esc(it.quote)}</q><div>${esc(it.text)}</div><div class="acts">`+
+   (it.kind==='sugg'?'<button data-a="accept">Accept</button> <button data-a="dismiss">Dismiss</button>':'<button data-a="edit">Edit</button> <button data-a="del">Delete</button>')+'</div>';
+  d.onclick=e=>{const a=e.target.dataset.a;if(!a)return;
+   if(a==='accept')resolve([it.id],true);if(a==='dismiss')resolve([it.id],false);
+   if(a==='del')edit(cur,r=>r.notes=r.notes.filter(n=>n.id!==it.id));
+   if(a==='edit'){const v=prompt('Edit note',it.text);if(v&&v.trim())edit(cur,r=>r.notes.find(n=>n.id===it.id).text=v.trim())}};
+  $('#margin').append(d);
+ }
+ layout();document.querySelectorAll('.body details').forEach(d=>d.addEventListener('toggle',layout));
+ document.querySelectorAll('mark,.mnote').forEach(el=>{const set=on=>document.querySelectorAll(`[data-id="${el.dataset.id}"]`).forEach(x=>x.classList.toggle('hot',on));el.onmouseenter=()=>set(true);el.onmouseleave=()=>set(false)});
+ $('#rev').onclick=()=>edit(cur,r=>r.reviewed=!r.reviewed);
+ $('#whole').onclick=()=>openPop({id:cur,field:'trace',quote:'',occurrence:0},$('#whole').getBoundingClientRect());
+}
+function layout(){
+ const m=$('#margin');if(!m)return;const top=m.getBoundingClientRect().top;let floor=0;
+ [...m.children].map(d=>{const h=document.querySelector(`mark[data-id="${d.dataset.id}"]`);const visible=h&&h.getClientRects().length;return [d,visible?h.getBoundingClientRect().top-top:0]})
+  .sort((a,b)=>a[1]-b[1]).forEach(([d,y])=>{y=Math.max(y,floor);d.style.top=y+'px';floor=y+d.offsetHeight+8});
+ m.style.height=floor+'px';
+}
+function openPop(p,box){pending=p;const pop=$('#pop');pop.style.display='block';pop.style.left=Math.min(box.left,innerWidth-360)+scrollX+'px';pop.style.top=box.bottom+scrollY+6+'px';$('#popin').value='';$('#popin').focus()}
+function hidePop(){$('#popin').blur();$('#pop').style.display='none'}
+function closePop(){if(!pending)return;pending=null;hidePop();render()}
+document.addEventListener('mouseup',e=>{
+ if(view!=='trace'||pending||e.target.closest('#pop'))return;
+ const s=getSelection();if(!s.rangeCount||s.isCollapsed)return;const range=s.getRangeAt(0);
+ const from=range.startContainer,el=(from.nodeType===1?from:from.parentElement).closest('[data-field]');if(!el||!el.contains(range.endContainer))return;
+ const pre=document.createRange();pre.selectNodeContents(el);pre.setEnd(range.startContainer,range.startOffset);
+ let start=pre.toString().length;const raw=range.toString(),quote=raw.trim();if(!quote)return;start+=raw.indexOf(quote);
+ let occurrence=0,i=-1;const full=el.textContent;while((i=full.indexOf(quote,i+1))>=0&&i<start)occurrence++;
+ const box=range.getBoundingClientRect();wrap(el,start,start+quote.length,'pending','pending');
+ openPop({id:cur,field:el.dataset.field,quote,occurrence},box);
+});
+$('#popin').addEventListener('keydown',e=>{
+ if(e.key==='Escape')closePop();
+ if(e.key==='Enter'&&!e.isComposing){const text=e.target.value.trim();if(!text)return;const {id,...a}=pending;pending=null;hidePop();
+  edit(id,r=>r.notes.push({id:uid(),...a,text,created_at:new Date().toISOString()}))}
+});
+document.addEventListener('mousedown',e=>{if(pending&&!e.target.closest('#pop'))closePop()});
+
+async function resolve(list,accept){
+ const chosen=sugg.filter(s=>list.includes(s.id));
+ if(accept){for(const s of chosen){const r=structuredClone(rec(s.record_id));r.notes.push({id:s.id,field:s.field,quote:s.quote,occurrence:s.occurrence,text:s.text,created_at:new Date().toISOString(),from_suggestion:s.mode});ann[s.record_id]=r}await persist();if($('#saved').textContent!=='saved')return}
+ await post('suggestions/resolve',{ids:list});sugg=sugg.filter(s=>!list.includes(s.id));render();
+}
+function go(id){cur=id;show('trace')}
+function renderProgress(){
+ const modes=Object.entries(patterns);
+ const done=Object.values(ann).filter(r=>r.reviewed).length;
+ $('#main').innerHTML=`<p>${done} of ${D.traces.length} traces reviewed. ${samples.filter(s=>rec(s.id).reviewed).length} of ${samples.length} in the sample.</p>
+ <h3>Failure modes</h3><div class="blocks">${modes.map(([name,m])=>`<div class="block" style="flex-grow:${m.count||1};flex-basis:${(m.count||1)*60}px"><b>${esc(name)}</b> (${Number(m.count)||0})<div class="muted">${esc(m.description||'')}</div><ul>${(m.example_ids||[]).map((id,i)=>`<li data-go="${esc(id)}">${esc(id)}: ${esc((m.example_quotes||[])[i]||'')}</li>`).join('')}</ul></div>`).join('')||'<span class="muted">None yet. They appear as the agent groups your notes.</span>'}</div>
+ <h3>Your notes</h3><ul>${Object.entries(ann).flatMap(([id,r])=>r.notes.map(n=>`<li data-go="${id}" style="cursor:pointer">${id}: ${esc(n.text)}</li>`)).join('')||'<li class="muted">None yet.</li>'}</ul>
+ <h3>Agent suggestions to review (${sugg.length})</h3>${sugg.length?`<label><input type="checkbox" id="allsel"> Select all</label> <button id="acc">Accept selected</button> <button id="dis">Dismiss selected</button>
+ <table>${sugg.map(s=>`<tr><td><input type="checkbox" class="sel" value="${esc(s.id)}"></td><td>${esc(s.mode)}</td><td data-go="${esc(s.record_id)}" style="cursor:pointer">“${esc(s.quote||'whole trace')}” — ${esc(s.text)}</td><td>${esc(s.record_id)}</td></tr>`).join('')}</table>`:'<span class="muted">None. The agent scans only after you have noted about 5 traces.</span>'}`;
+ document.querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>go(el.dataset.go));
+ if(sugg.length){const sel=()=>[...document.querySelectorAll('.sel:checked')].map(x=>x.value);$('#allsel').onchange=e=>document.querySelectorAll('.sel').forEach(x=>x.checked=e.target.checked);$('#acc').onclick=()=>resolve(sel(),true);$('#dis').onclick=()=>resolve(sel(),false)}
+}
+const COLORS=['#2563eb','#16a34a','#dc2626','#9333ea','#0891b2','#be185d','#4d7c0f','#475569'];
+function hull(p){p=[...p].sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const cross=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
+ const half=pts=>{const h=[];for(const q of pts){while(h.length>1&&cross(h.at(-2),h.at(-1),q)<=0)h.pop();h.push(q)}h.pop();return h};return [...half(p),...half([...p].reverse())]}
+function renderMap(){
+ const xs=graph.map(g=>g.x),ys=graph.map(g=>g.y),sc=(v,a,size)=>30+(v-Math.min(...a))/(Math.max(...a)-Math.min(...a))*(size-60);
+ const pts=graph.map(g=>({...g,px:sc(g.x,xs,1000),py:sc(g.y,ys,600)}));let out='';
+ for(let c=0;c<8;c++){const h=hull(pts.filter(p=>p.cluster===c).map(p=>[p.px,p.py]));if(h.length>2)out+=`<polygon points="${h.join(' ')}" fill="${COLORS[c]}" opacity=".07"/>`}
+ for(const p of pts){const t=T[p.id],inS=samples.some(s=>s.id===p.id),r=ann[p.id],size=inS?8:5;
+  const a=`data-id2="${p.id}" fill="${r?'#f59e0b':COLORS[p.cluster]}" stroke="${inS?'#111':'none'}" stroke-width="2" style="cursor:pointer"`;
+  out+=t.scenario==='CLEAR'?`<circle cx="${p.px}" cy="${p.py}" r="${size}" ${a}/>`:t.scenario==='VAGUE'?`<rect x="${p.px-size}" y="${p.py-size}" width="${2*size}" height="${2*size}" ${a}/>`:`<path d="M${p.px} ${p.py-size-2}L${p.px+size+1} ${p.py+size}H${p.px-size-1}Z" ${a}/>`}
+ $('#main').innerHTML=`<p class="muted">Circle: clear. Square: vague. Triangle: out of scope. Dark border: in sample. Orange: noted or reviewed.</p><svg viewBox="0 0 1000 600">${out}</svg>`;
+ document.querySelectorAll('[data-id2]').forEach(el=>{const id=el.dataset.id2;el.onclick=()=>{$('#tip').style.display='none';if(!samples.some(s=>s.id===id))$('#scope').value='all';go(id)};
+  el.onmousemove=e=>{const tip=$('#tip');tip.style.display='block';tip.style.left=Math.min(e.clientX+12,innerWidth-340)+'px';tip.style.top=e.clientY+12+'px';tip.textContent=`${id} · ${T[id].feature} · ${rec(id).notes.length} notes · ${T[id].query}`};el.onmouseleave=()=>$('#tip').style.display='none'});
+}
+function render(){
+ const list=ids(),i=list.indexOf(cur);$('#pos').textContent=i>=0?`${i+1} of ${list.length}`:'outside sample';
+ const left=list.filter(id=>!rec(id).reviewed).length;$('#count').textContent=`${left} of ${list.length} unreviewed`;
+ ({trace:renderTrace,map:renderMap,progress:renderProgress})[view]();
+}
+function show(v){view=v;document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('on',b.dataset.view===v));render();scrollTo(0,0)}
+function step(d){const list=ids(),i=list.indexOf(cur);cur=list[i<0?0:(i+d+list.length)%list.length];show('trace')}
+function banner(msg,label,fn){const b=$('#banner');b.style.display='block';b.textContent=msg+' ';const btn=document.createElement('button');btn.textContent=label;btn.onclick=()=>{b.style.display='none';fn()};b.append(btn)}
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>show(b.dataset.view));
+$('#prev').onclick=()=>step(-1);$('#next').onclick=()=>step(1);$('#scope').onchange=()=>{if(!ids().includes(cur))cur=ids()[0];render()};
+$('#jump').onkeydown=e=>{if(e.key==='Enter'&&T[e.target.value.trim()]){go(e.target.value.trim());e.target.value='';e.target.blur()}};
+document.addEventListener('keydown',e=>{if(pending||e.target.matches('input,select')||e.metaKey||e.ctrlKey||e.altKey)return;
+ if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1);if(view!=='trace')return;
+ if(e.key==='r')$('#rev').click();if(e.key==='n'){e.preventDefault();$('#whole').click()}});
+addEventListener('resize',layout);
+(async()=>{
+ [D,graph,samples,ann,patterns,sugg]=await Promise.all(['records','graph','samples','annotations','patterns','suggestions'].map(get));
+ T=Object.fromEntries(D.traces.map(t=>[t.id,t]));cur=samples[0].id;
+ const backup=JSON.parse(localStorage.getItem(backupKey())||'{}');
+ // Never re-upload a backup silently.
+ if(!Object.keys(ann).length&&Object.keys(backup).length)banner('The server has no notes but this browser has a backup.','Restore backup',()=>{ann=backup;persist();render()});
+ render();
+ setInterval(async()=>{try{const [s,p,g]=await Promise.all(['samples','patterns','suggestions'].map(get));
+  const added=s.filter(x=>!samples.some(y=>y.id===x.id)).length,changed=JSON.stringify([s,p,g])!==JSON.stringify([samples,patterns,sugg]);
+  if(!changed||pending)return;samples=s;patterns=p;sugg=g;if(added)banner(`${added} new samples added.`,'OK',()=>{});render()}catch{$('#saved').textContent='server unreachable'}},4000);
+})();
+</script></body></html>

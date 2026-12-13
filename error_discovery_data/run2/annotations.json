@@ -1,0 +1,111 @@
+{
+ "q087": {
+  "reviewed": true,
+  "notes": [
+   {
+    "id": "mxkn5vct1vdi",
+    "field": "trace",
+    "quote": "",
+    "occurrence": 0,
+    "text": "The gift message sounds like AI with emdashes, sentences with multiple thoughts. It should sound more like a friend",
+    "created_at": "2026-12-12T16:40:55.805Z"
+   }
+  ]
+ },
+ "q062": {
+  "reviewed": true,
+  "notes": []
+ },
+ "q045": {
+  "reviewed": true,
+  "notes": [
+   {
+    "id": "mxkncayrp8dj",
+    "field": "trace",
+    "quote": "",
+    "occurrence": 0,
+    "text": "I like that it suggested options, but also asked clarifying questions to get to a more customized response.",
+    "created_at": "2026-12-12T16:45:55.971Z"
+   },
+   {
+    "id": "mxkne6e9bo1c",
+    "field": "trace",
+    "quote": "",
+    "occurrence": 0,
+    "text": "I noticed that we can define what reasonable means. The inventory price range was used to determine what reasonable meant.",
+    "created_at": "2026-12-12T16:47:23.361Z"
+   }
+  ]
+ },
+ "q015": {
+  "reviewed": false,
+  "notes": [
+   {
+    "id": "mxkngl9u0jn9",
+    "field": "trace",
+    "quote": "",
+    "occurrence": 0,
+    "text": "I like that it returns a list of options. It shouldn't go right to assuming these are the right options. It's better to ask questions so we can get to the right list of items.",
+    "created_at": "2026-12-12T16:49:15.954Z"
+   }
+  ]
+ },
+ "q073": {
+  "reviewed": true,
+  "notes": [
+   {
+    "id": "mxknmwyooh6s",
+    "field": "response",
+    "quote": "181",
+    "occurrence": 0,
+    "text": "This was correct",
+    "created_at": "2026-12-12T16:54:11.040Z"
+   },
+   {
+    "id": "mxknpw0g5bva",
+    "field": "response",
+    "quote": "to be your kid",
+    "occurrence": 0,
+    "text": "kid doesn't sound right. Since we don't know whether it's a son or daughter, it could be \"I'm so grateful to have you as a mom.\"",
+    "created_at": "2026-12-12T16:56:29.777Z"
+   }
+  ]
+ },
+ "q019": {
+  "reviewed": false,
+  "notes": [
+   {
+    "id": "mxkntakctpbr",
+    "field": "reason0",
+    "quote": "these already arrive before Dec 20 on standard, but I can confirm with the shipping tool. Actually, the tool provides shipping methods for a single product. Let me check the desk plant kit, and possibly the mug and journal too.",
+    "occurrence": 0,
+    "text": "The model could use a better tool for finding shipping options",
+    "created_at": "2026-12-12T16:59:08.604Z"
+   },
+   {
+    "id": "mxknvfoq4ymm",
+    "field": "trace",
+    "quote": "",
+    "occurrence": 0,
+    "text": "It seems to ignore quality or has no way to determine quality of a product",
+    "created_at": "2026-12-12T17:00:48.554Z"
+   },
+   {
+    "id": "mxknzjmyilco",
+    "field": "response",
+    "quote": "The one true gardening item (Desk Plant Kit, $25) can't make Dec 20 — even overnight lands Dec 28",
+    "occurrence": 0,
+    "text": "I like that it stated this would be the best gift, but also presented options that would work since this didn't",
+    "created_at": "2026-12-12T17:04:00.298Z"
+   },
+   {
+    "id": "mxko0ogfr0j3",
+    "field": "response",
+    "quote": "Insulated Water Bottle – $35, arrives Dec 14 (standard). Genuinely handy for garden days; sleek steel.Ceramic Mug – $18, arrives Dec 8. Classic stoneware for garden tea/coffee.Linen Journal – $16, arrives Dec 7. Nice for planting notes.Soy Candle Trio – $32, arrives Dec 12. A cozy, elegant touch.",
+    "occurrence": 0,
+    "text": "I like that it relates how a gardener could use it.",
+    "created_at": "2026-12-12T17:04:53.199Z"
+   }
+  ]
+ }
+}
