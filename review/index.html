@@ -243,7 +243,7 @@ function renderJudge(){
  const total=D.traces.length;
  const code=active.find(c=>c.slug===J.code);
  // Multi-select state: J.sel = Set of code slugs marked FAIL for the current trace.
- if(!J.sel)J.sel=new Set();
+ if(!J.sel)J.sel=new Set(active.filter(c=>(J.labels[c.slug]||{})[Jcur()]==='fail').map(c=>c.slug));  // start from the saved fails
  // Dashboard: big-number stats across all codes.
  const totalLabeled=Object.values(J.labels).reduce((a,b)=>a+Object.keys(b).length,0);
  const totalFails=Object.values(J.labels).reduce((a,b)=>a+Object.values(b).filter(v=>v==='fail').length,0);
@@ -280,7 +280,7 @@ function renderJudge(){
   <table style="margin:10px 0"><tr><th style="width:30px">#</th><th>Code</th><th>Question</th><th style="text-align:center">Verdict</th></tr>
   ${active.map((c,i)=>{const sel=J.sel.has(c.slug);const cur=(J.labels[c.slug]||{})[Jcur()];
     // Verdict: FAIL if toggled, PASS if explicitly saved as pass, else Unset.
-    const verdict=sel?'fail':(cur==='pass'?'pass':(cur==='fail'?'fail':null));
+    const verdict=sel?'fail':(cur?'pass':null);
     const col=verdict==='fail'?'#dc2626':verdict==='pass'?'#16a34a':'#9ca3af';
     const label=verdict==='fail'?'FAIL':verdict==='pass'?'PASS':'—';
     return `<tr class="jrow" data-slug="${esc(c.slug)}" style="cursor:pointer;${sel?'background:#fef2f2;':''}">
@@ -312,6 +312,7 @@ function renderJudge(){
   ${((J.labels[J.code]||{})[Jcur()]||'')?`<div class="muted" style="margin-top:8px">Current label: <b style="color:${J.labels[J.code][Jcur()]==='fail'?'#dc2626':'#16a34a'}">${(J.labels[J.code]||{})[Jcur()]}</b> — click Pass/Fail to change</div>`:'<div class="muted" style="margin-top:8px">Unlabeled</div>'}
  </div>`;
  const list=D.traces.map(t=>t.id);
+ syncUrl();
  $('#jpos').textContent=`${J.idx+1} of ${list.length} · ${Jcur()}  ·  ${J.sel.size} fail(s)`;
  // Toggle a code in the multi-select.
  function toggle(slug){J.sel.has(slug)?J.sel.delete(slug):J.sel.add(slug);renderJudge()}
@@ -322,16 +323,16 @@ function renderJudge(){
   saveChain=saveChain.then(async()=>{
     await post('judge/set_many',{slug:J.code,trace_id:tid,values});
     await Promise.all([loadJudge(),reloadAxialPerTrace()]);
-    if(advance){J.idx=(J.idx+1)%list.length;J.sel=new Set()}
+    if(advance&&Jcur()===tid){J.idx=(J.idx+1)%list.length;J.sel=null}  // a double press advances once
     renderJudge();
   });
   return saveChain;
  }
- $('#jprev').onclick=()=>{J.idx=(J.idx-1+list.length)%list.length;J.sel=new Set();renderJudge()};
+ $('#jprev').onclick=()=>{J.idx=(J.idx-1+list.length)%list.length;J.sel=null;renderJudge()};
  $('#jnext').onclick=()=>saveCurrent(true);
  document.querySelectorAll('tr.jrow').forEach(r=>r.onclick=()=>toggle(r.dataset.slug));
- // Explicitly pass every code not currently marked fail (stays on this trace).
- $('#jpassrest').onclick=()=>saveCurrent(false);
+ // Pass every code not currently marked fail, then move on.
+ $('#jpassrest').onclick=()=>saveCurrent(true);
  $('#jnote').onclick=()=>{$('#jnotefrom').style.display=$('#jnotefrom').style.display==='none'?'block':'none'};
  $('#jnotesave').onclick=async()=>{
   const text=$('#jnotein').value.trim();
@@ -388,8 +389,23 @@ function render(){
  const list=ids(),i=list.indexOf(cur);$('#pos').textContent=i>=0?`${i+1} of ${list.length}`:'outside sample';
  const left=list.filter(id=>!rec(id).reviewed).length;$('#count').textContent=`${left} of ${list.length} unreviewed`;
  ({trace:renderTrace,axial:renderAxial,judge:renderJudge,map:renderMap,progress:renderProgress})[view]();
+ syncUrl();
 }
-function show(v){view=v;document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('on',b.dataset.view===v));render();scrollTo(0,0)}
+const markTab=()=>document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('on',b.dataset.view===view));
+function show(v){view=v;markTab();render();scrollTo(0,0)}
+// Deep links: #map, #trace/q001, #axial, #judge/q001, #progress. Tab changes add history; trace changes replace it.
+function syncUrl(){
+ const hash='#'+view+(view==='trace'?'/'+cur:view==='judge'?'/'+Jcur():''),old=location.hash;
+ if(hash!==old)history[old&&old.split('/')[0]!=='#'+view?'pushState':'replaceState'](null,'',hash);
+}
+function readUrl(){
+ const [v,id]=location.hash.slice(1).split('/');
+ view=[...document.querySelectorAll('[data-view]')].some(b=>b.dataset.view===v)?v:'map';markTab();
+ if(!T[id])return;
+ if(view==='trace'){cur=id;if(!samples.some(s=>s.id===id))$('#scope').value='all'}
+ if(view==='judge'){J.idx=D.traces.findIndex(t=>t.id===id);J.sel=null}
+}
+addEventListener('popstate',()=>{if(T){readUrl();render()}});
 function step(d){const list=ids(),i=list.indexOf(cur);cur=list[i<0?0:(i+d+list.length)%list.length];show('trace')}
 function banner(msg,label,fn){const b=$('#banner');b.style.display='block';b.textContent=msg+' ';const btn=document.createElement('button');btn.textContent=label;btn.onclick=()=>{b.style.display='none';fn()};b.append(btn)}
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>show(b.dataset.view));
@@ -416,7 +432,7 @@ addEventListener('resize',layout);
  const backup=JSON.parse(localStorage.getItem(backupKey())||'{}');
  // Never re-upload a backup silently.
  if(!Object.keys(ann).length&&Object.keys(backup).length)banner('The server has no notes but this browser has a backup.','Restore backup',()=>{ann=backup;persist();render()});
- render();
+ readUrl();render();
  setInterval(async()=>{try{const [s,p,g]=await Promise.all(['samples','patterns','suggestions'].map(get));
   const added=s.filter(x=>!samples.some(y=>y.id===x.id)).length,changed=JSON.stringify([s,p,g])!==JSON.stringify([samples,patterns,sugg]);
   if(!changed||pending)return;samples=s;patterns=p;sugg=g;if(added)banner(`${added} new samples added.`,'OK',()=>{});render()}catch{$('#saved').textContent='server unreachable'}},4000);

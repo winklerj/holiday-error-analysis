@@ -21,6 +21,7 @@ def start_server():
     tmp = tempfile.mkdtemp(prefix="review_test_")
     copy = Path(tmp) / "run2"
     shutil.copytree(SRC, copy)
+    (copy / "judge_labels.json").unlink(missing_ok=True)  # the test assumes nothing is labeled yet
     srv = subprocess.Popen(
         [sys.executable, str(REPO / "review" / "server.py"), "--data", str(copy), "--port", str(PORT)],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -96,8 +97,11 @@ def run_tests():
         assert fails == 2, f"expected 2 FAIL rows after toggling, got {fails}"
         print("PASS  Judge multi-select (keys 1-9) toggles FAIL")
 
-        # 6. 'Pass the rest' explicitly passes the un-failed codes (stays on this trace).
+        # 6. 'Pass the rest' passes the un-failed codes and advances; going back shows them.
+        pos_start = page.inner_text("#jpos")
         page.click("#jpassrest"); page.wait_for_timeout(700)
+        assert page.inner_text("#jpos") != pos_start, "Pass the rest did not advance"
+        page.click("#jprev"); page.wait_for_timeout(400)
         passes = page.locator("tr.jrow td:nth-child(4) span", has_text="PASS").count()
         fails2 = page.locator("tr.jrow td:nth-child(4) span", has_text="FAIL").count()
         unsets = page.locator("tr.jrow td:nth-child(4) span", has_text="—").count()
@@ -118,6 +122,13 @@ def run_tests():
         assert pos_after != pos_before, f"Space did not advance: {pos_before!r} -> {pos_after!r}"
         print("PASS  Judge Space save/advance work")
 
+        # 7b. Revisiting a labeled trace and pressing A keeps its saved fails.
+        page.click("#jprev"); page.wait_for_timeout(400)
+        page.keyboard.press("a"); page.wait_for_timeout(700)
+        kept = [c for c, v in jload("judge_labels").items() if v.get(first_trace) == "fail"]
+        assert len(kept) == 2, f"A on a revisited trace lost fails: {kept}"
+        print("PASS  A advances and keeps saved fails")
+
         # 8. 'Note a new failure mode' logs an open-coding note (NOT a new code).
         page.click("#jnote"); page.wait_for_timeout(200)
         page.fill("#jnotein", "suggested a gift that ignores the stated allergy")
@@ -137,6 +148,21 @@ def run_tests():
         allergy = [tid for tid, r in ann.items() if any("allergy" in n.get("text", "") for n in r.get("notes", []))]
         assert allergy, "note about allergy not found in annotations"
         print(f"PASS  note persisted to annotations on trace(s) {allergy}")
+
+        # 10. Deep links: a reload keeps the tab and trace; Back returns to the previous tab.
+        for tab in ["map", "trace", "axial", "judge", "progress"]:
+            page.click(f'button[data-view="{tab}"]')
+            if tab in ("trace", "judge"):
+                page.click("#next" if tab == "trace" else "#jnext"); page.wait_for_timeout(700)
+            before = page.url
+            page.reload(wait_until="networkidle"); page.wait_for_timeout(800)
+            assert page.url == before and before.split("#")[1].split("/")[0] == tab, f"{tab}: {before} -> {page.url}"
+            assert page.locator("button.on").get_attribute("data-view") == tab, f"reload lost tab {tab}"
+        page.go_back(); page.wait_for_timeout(500)
+        assert page.locator("button.on").get_attribute("data-view") == "judge", "Back did not return to Judge"
+        page.goto(URL + "#trace/q007"); page.wait_for_timeout(500)
+        assert page.inner_text("main h2") == "q007", "deep link to a trace failed"
+        print("PASS  deep links survive reload, Back and direct URLs")
 
         browser.close()
 
