@@ -52,7 +52,7 @@ After the talk, once you have human labels: `eval-write-judge-prompt` (needs at 
 
 ## Live traces (run before the talk)
 
-Uses the llama.cpp server on `http://127.0.0.1:11434` over Tailscale (`Qwen3.8-27B`). Override with `GIFTBOT_URL` and `GIFTBOT_MODEL`.
+Uses a llama.cpp server (`Qwen3.8-27B`). Copy `.env.example` to `.env` and set `GIFTBOT_URL` to your server; override the model with `GIFTBOT_MODEL`. Shell variables win over `.env`.
 
 | Run | Bot | Traces |
 |---|---|---|
@@ -94,7 +94,7 @@ Open http://127.0.0.1:8765. Notes save to `error_discovery_data/run2/annotations
 uv run chat.py
 ```
 
-Open http://127.0.0.1:7860. It runs the `run2` bot (same prompt, params and tools) with follow-up turns. Needs `uv` and Tailscale access to the model server; `uv` installs Gradio. Earlier tool results are not sent back on follow-up turns.
+Open http://127.0.0.1:7860. It runs the `run2` bot (same prompt, params and tools) with follow-up turns. Needs `uv` and the model server from `.env`; `uv` installs Gradio. Earlier tool results are not sent back on follow-up turns.
 
 The holiday effects are in `chat_fx.js`. The sky, snow and confetti need WebGPU; without it the page falls back to CSS snow. The top-right button cycles Unhinged, Cozy and Still; reduced-motion settings start it on Still.
 

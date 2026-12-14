@@ -9,11 +9,25 @@ import os
 import sys
 import urllib.request
 from datetime import datetime, timezone
+from pathlib import Path
 
 import queries
 import tools
 from bot import DATA
 
+
+
+def load_env(path: Path) -> None:
+    """KEY=VALUE lines from a .env file. Variables already set in the shell win."""
+    if not path.exists():
+        return
+    for line in path.read_text().splitlines():
+        key, sep, value = line.strip().partition("=")
+        if sep and not key.startswith("#"):
+            os.environ.setdefault(key.strip(), value.strip().strip("\"'"))
+
+
+load_env(Path(__file__).parent / ".env")
 BASE_URL = os.environ.get("GIFTBOT_URL", "http://127.0.0.1:11434/v1")
 MODEL = os.environ.get("GIFTBOT_MODEL", "/models/Qwen3.8-27B-UD-Q6_K_XL.gguf")
 RUN = DATA / os.environ.get("GIFTBOT_RUN", "run2")
