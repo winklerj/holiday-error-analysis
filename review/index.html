@@ -50,7 +50,7 @@ mark.pending{background:#fdba74}mark.hot{outline:2px solid #111}
 <script>
 const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const get=n=>fetch('/api/'+n).then(r=>{if(!r.ok)throw Error(n);return r.json()});
-const post=(n,b)=>fetch('/api/'+n,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>{if(!r.ok)throw Error(n)});
+const post=(n,b)=>fetch('/api/'+n,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(async r=>{if(!r.ok)throw Error(n);return r.json()});
 let D,T,graph,samples,ann,patterns,sugg,axial=[],axialLinks={},view='map',cur=null,pending=null,flags={};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const rec=id=>ann[id]||{reviewed:false,notes:[]};
@@ -107,6 +107,11 @@ function renderTrace(){
    ${s.calls.map((c,j)=>`<div class="turn tool"><h4>Tool: ${esc(c.name)}</h4><div class="text" data-field="tool${i}-${j}"><code>${esc(c.arguments)}</code>${resultHtml(c.result)}</div></div>`).join('')}`).join('')}
   <details class="turn think" id="think"><summary>Model reasoning</summary><div class="text" data-field="reasoning">${esc(t.reasoning||'')}</div></details>
   <div class="turn bot"><h4>Assistant</h4><div class="text" data-field="response">${md(t.response)}</div></div>
+  <div id="axcodes" style="margin:10px 0;background:#fff;border:1px solid #e5e7eb;border-left:4px solid #dc2626;border-radius:6px;padding:10px">
+   <b>Axial codes on this trace</b>${(axialPerTrace[cur]||[]).length?'':`<span class="muted"> — none applied yet</span>`}
+   ${(axialPerTrace[cur]||[]).map(a=>`<div style="margin-top:6px"><span class="badge flag" style="background:#fee2e2;color:#991b1b">${esc(a.name)}</span> <span class="muted" style="font-size:11px">via ${a.source}</span>${a.evidence_quote?`<div class="muted" style="font-size:12px;margin-top:2px"><q>${esc(a.evidence_quote)}</q></div>`:''}</div>`).join('')}
+   <p class="muted" style="margin-top:6px;font-size:11px">Applied in the Judge tab or the Axial codes tab — both views share this.</p>
+  </div>
   <button id="whole">Note on whole trace (N)</button>
   <button id="rev" class="${r.reviewed?'done':''}">${r.reviewed?'Reviewed ✓ (R)':'Mark reviewed (R)'}</button>
   <p class="muted">Select text to attach a note. Note the first thing that went wrong. Mark every trace you finish as reviewed, including ones with no problem.</p>
@@ -167,8 +172,19 @@ async function resolve(list,accept){
  await post('suggestions/resolve',{ids:list});sugg=sugg.filter(s=>!list.includes(s.id));render();
 }
 function go(id){cur=id;show('trace')}
-async function loadAxial(){[axial,axialLinks]=await Promise.all([get('axial_codes'),get('axial_links')])}
+async function loadAxial(){[axial,axialLinks]=await Promise.all([get('axial_codes'),get('axial_links')]);axialPerTrace=await get('axial_per_trace')}
+async function loadAnn(){ann=await get('annotations')}
+// Refresh the shared per-trace axial view (call after judge labels or links change).
+async function reloadAxialPerTrace(){axialPerTrace=await get('axial_per_trace')}
 async function axialPost(action,body={}){await fetch('/api/axial/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});await loadAxial();if(view==='axial')renderAxial()}
+function openCodesList(){
+ // Every note across every trace — the raw open codes. Notes added in the Trace tab
+ // or the Judge tab both land here, since they share annotations.json.
+ const rows=[];
+ for(const [tid,r] of Object.entries(ann||{}))
+  for(const n of (r.notes||[])) rows.push({tid,text:n.text,field:n.field||''});
+ return rows;
+}
 function renderAxial(){
  const active=axial.filter(c=>c.status==='active'),cand=axial.filter(c=>c.status==='candidate');
  const tagged=new Set(Object.keys(axialLinks)).size;
@@ -196,6 +212,11 @@ function renderAxial(){
    <td>${c.trace_ids.map(i=>`<a href="#" data-go="${esc(i)}">${esc(i)}</a>`).join(', ')}</td>
    <td>${(c.trace_ids.length/D.traces.length*100).toFixed(0)}% of ${D.traces.length}</td>
   </tr>`).join('')}</table>`:''}
+  <h3>Open codes — your notes (raw material)</h3>
+  <p class="muted">Every note you've written, from the Trace tab or the Judge tab. <b>Group open codes</b> clusters these into candidate failure modes below.</p>
+  <div style="max-height:280px;overflow:auto;border:1px solid #e5e7eb;border-radius:6px">
+   ${openCodesList().map(o=>`<div style="padding:6px 10px;border-bottom:1px solid #f3f4f6;font-size:13px"><a href="#" data-go="${esc(o.tid)}" style="font-weight:600">${esc(o.tid)}</a> <span class="muted">${esc(o.field&&o.field!=='trace'?(o.field==='whole'?'whole trace':o.field):'whole trace')}</span><div>&ldquo;${esc(o.text)}&rdquo;</div></div>`).join('')||'<div class="muted" style="padding:10px">No notes yet.</div>'}
+  </div>
   ${!axial.length&&!cand.length?'<p class="muted">No axial codes yet. Click <b>Group open codes</b> to cluster your notes into candidate failure modes, then accept or merge them.</p>':''}`;
  document.querySelectorAll('.axsel').forEach(cb=>cb.onchange=()=>{const n=document.querySelectorAll('.axsel:checked').length;const m=$('#axmerge');if(m){m.textContent=`Merge selected (${n})`;m.disabled=n<2}});
  $('#axpropose').onclick=()=>axialPost('propose');
@@ -206,12 +227,13 @@ function renderAxial(){
  document.querySelectorAll('[data-go]').forEach(el=>el.onclick=e=>{e.preventDefault();go(el.dataset.go)});
 }
 let J={code:null,idx:0,labels:{},stats:null,sel:null};
+let axialPerTrace={};  // shared: {trace_id:[{slug,name,evidence_quote,source}]} — used by both Trace and Judge
 async function loadJudge(){J.stats=await get('judge/stats');J.labels=await get('judge_labels')}
-function judgeSaveNext(){const n=$('#jnext');if(n)n.click()}
+function judgeSaveNext(){const n=$('#jnext');if(n)n.click()} // routes through saveCurrent mutex
 function judgeToggle(i){const active=axial.filter(c=>c.status==='active');const c=active[i];if(c){J.sel.has(c.slug)?J.sel.delete(c.slug):J.sel.add(c.slug);renderJudge()}}
 async function judgeSet(value){
  await post('judge/set',{slug:J.code,trace_id:Jcur(),value});
- await loadJudge();renderJudge();
+ await Promise.all([loadJudge(),reloadAxialPerTrace()]);renderJudge();
 }
 function Jcur(){const list=D.traces.map(t=>t.id);return list[J.idx]||list[0]}
 function renderJudge(){
@@ -254,26 +276,29 @@ function renderJudge(){
     </div><span class="muted" style="font-size:12px">${r.error_rate==null?'—':(r.error_rate*100).toFixed(0)+'%'}</span></td>
   </tr>`).join('')}</table>
   <h3>Label this trace against every code</h3>
-  <p class="muted">Toggle each failure mode that applies — a trace can fail several. Keyboard: <b>1–${Math.min(9,active.length)}</b> toggle, <b>Space</b> save &amp; next, <b>&larr;/&rarr;</b> move. Click rows too.</p>
+  <p class="muted">Toggle each failure mode that applies — a trace can fail several. Keyboard: <b>1–${Math.min(9,active.length)}</b> toggle a code · <b>A</b> pass the rest · <b>Space</b> save &amp; next · <b>&larr;/&rarr;</b> move. Click rows too.</p>
   <table style="margin:10px 0"><tr><th style="width:30px">#</th><th>Code</th><th>Question</th><th style="text-align:center">Verdict</th></tr>
   ${active.map((c,i)=>{const sel=J.sel.has(c.slug);const cur=(J.labels[c.slug]||{})[Jcur()];
+    // Verdict: FAIL if toggled, PASS if explicitly saved as pass, else Unset.
+    const verdict=sel?'fail':(cur==='pass'?'pass':(cur==='fail'?'fail':null));
+    const col=verdict==='fail'?'#dc2626':verdict==='pass'?'#16a34a':'#9ca3af';
+    const label=verdict==='fail'?'FAIL':verdict==='pass'?'PASS':'—';
     return `<tr class="jrow" data-slug="${esc(c.slug)}" style="cursor:pointer;${sel?'background:#fef2f2;':''}">
     <td class="muted">${i+1}</td>
     <td><b>${esc(c.name)}</b></td>
     <td class="muted">${esc(c.definition)}</td>
-    <td style="text-align:center"><span style="font-weight:700;color:${sel?'#dc2626':'#16a34a'}">${sel?'FAIL':'PASS'}</span>${cur&&cur!== (sel?'fail':'pass')?' <span class="muted" style="font-size:11px">(saved)</span>':''}</td>
+    <td style="text-align:center"><span style="font-weight:700;color:${col}">${label}</span></td>
    </tr>`}).join('')}</table>
   <div style="display:flex;gap:8px;align-items:center;margin:10px 0">
    <button id="jprev">&larr;</button><span id="jpos" class="muted"></span><button id="jnext">Save &amp; next (Space)</button>
+   <button id="jpassrest" style="background:#16a34a;color:#fff;border-color:#16a34a">Pass the rest (A)</button>
    <span class="spacer"></span>
-   <button id="jadd" style="background:#2563eb;color:#fff;border-color:#2563eb">+ New code for this trace</button>
+   <button id="jnote" style="background:#2563eb;color:#fff;border-color:#2563eb">+ Note a new failure mode</button>
   </div>
-  <div id="jaddform" style="display:none;background:#fff;border:1px solid #2563eb;border-radius:8px;padding:12px;margin:10px 0">
-   <p class="muted">New failure mode not in the rubric. It becomes a new active code and gets linked to this trace.</p>
-   <input id="an" placeholder="Name (e.g. Wrong tone for the audience)" style="width:100%;margin:4px 0">
-   <input id="ad" placeholder="Definition — the yes/no question" style="width:100%;margin:4px 0">
-   <input id="ae" placeholder="Evidence quote from this trace (optional)" style="width:100%;margin:4px 0">
-   <button id="asave" style="background:#2563eb;color:#fff;border-color:#2563eb;margin-top:6px">Add code &amp; link to ${esc(Jcur())}</button>
+  <div id="jnotefrom" style="display:none;background:#fff;border:1px solid #2563eb;border-radius:8px;padding:12px;margin:10px 0">
+   <p class="muted">This trace shows a failure mode not in the rubric. Log it as an open-coding note here — you'll turn it into an axial code on the <b>Axial codes</b> tab.</p>
+   <input id="jnotein" placeholder="What went wrong, in your words (e.g. suggested a gift that ignores the allergy)" style="width:100%;margin:4px 0">
+   <button id="jnotesave" style="background:#2563eb;color:#fff;border-color:#2563eb">Save note to ${esc(Jcur())}</button>
   </div>
   <div id="jtrace"></div>
   <p class="muted" style="margin-top:14px;max-width:760px">These Pass/Fail labels, across all traces and codes, are the human-labeled dataset. An LLM-as-a-Judge is written per code (binary, one failure mode, few-shot examples from here) and validated against these labels (train/dev/test, TPR &amp; TNR &gt; 90%) before it scores new traces automatically.</p>`;
@@ -290,24 +315,31 @@ function renderJudge(){
  $('#jpos').textContent=`${J.idx+1} of ${list.length} · ${Jcur()}  ·  ${J.sel.size} fail(s)`;
  // Toggle a code in the multi-select.
  function toggle(slug){J.sel.has(slug)?J.sel.delete(slug):J.sel.add(slug);renderJudge()}
- // Save current multi-select as labels (pass for unselected, fail for selected), then move on.
- async function saveNext(){
-  const values={};active.forEach(c=>values[c.slug]=J.sel.has(c.slug)?'fail':'pass');
-  await post('judge/set_many',{slug:J.code,trace_id:Jcur(),values});
-  await loadJudge();J.sel=new Set();J.idx=(J.idx+1)%list.length;renderJudge();
+ // Save mutex: overlap-save requests queue instead of clobbering each other.
+ let saveChain=Promise.resolve();
+ function saveCurrent(advance){
+  const tid=Jcur(),values={};active.forEach(c=>values[c.slug]=J.sel.has(c.slug)?'fail':'pass');
+  saveChain=saveChain.then(async()=>{
+    await post('judge/set_many',{slug:J.code,trace_id:tid,values});
+    await Promise.all([loadJudge(),reloadAxialPerTrace()]);
+    if(advance){J.idx=(J.idx+1)%list.length;J.sel=new Set()}
+    renderJudge();
+  });
+  return saveChain;
  }
  $('#jprev').onclick=()=>{J.idx=(J.idx-1+list.length)%list.length;J.sel=new Set();renderJudge()};
- $('#jnext').onclick=saveNext;
+ $('#jnext').onclick=()=>saveCurrent(true);
  document.querySelectorAll('tr.jrow').forEach(r=>r.onclick=()=>toggle(r.dataset.slug));
- $('#jadd').onclick=()=>{$('#jaddform').style.display=$('#jaddform').style.display==='none'?'block':'none'};
- $('#asave').onclick=async()=>{
-  const name=$('#an').value.trim(),definition=$('#ad').value.trim(),evidence=$('#ae').value.trim();
-  if(!name||!definition){alert('Name and definition are required');return}
-  const slug=name.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,40)||('code_'+Date.now());
-  const r=await post('axial/quick',{slug,name,definition,evidence,trace_id:Jcur()});
+ // Explicitly pass every code not currently marked fail (stays on this trace).
+ $('#jpassrest').onclick=()=>saveCurrent(false);
+ $('#jnote').onclick=()=>{$('#jnotefrom').style.display=$('#jnotefrom').style.display==='none'?'block':'none'};
+ $('#jnotesave').onclick=async()=>{
+  const text=$('#jnotein').value.trim();
+  if(!text){alert('Write the note first');return}
+  const r=await post('judge/note',{trace_id:Jcur(),text});
   if(r.error){alert(r.error);return}
-  await Promise.all([loadAxial(),loadJudge()]);
-  J.sel=new Set();J.idx=(J.idx+1)%list.length;renderJudge();
+  $('#jnotein').value='';$('#jnotefrom').style.display='none';
+  await loadAnn();renderJudge();
  };
 }
 function renderProgress(){
@@ -364,18 +396,21 @@ document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>show(b.dataset
 $('#prev').onclick=()=>step(-1);$('#next').onclick=()=>step(1);$('#scope').onchange=()=>{if(!ids().includes(cur))cur=ids()[0];render()};
 $('#jump').onkeydown=e=>{if(e.key==='Enter'&&T[e.target.value.trim()]){go(e.target.value.trim());e.target.value='';e.target.blur()}};
 document.addEventListener('keydown',e=>{if(pending||e.target.matches('input,select')||e.metaKey||e.ctrlKey||e.altKey)return;
- if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1);if(view!=='trace')return;
- if(e.key==='r')$('#rev').click();if(e.key==='n'){e.preventDefault();$('#whole').click()}
- if(view==='judge'){
+ if(view==='trace'){
+  if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1);
+  if(e.key==='r')$('#rev').click();if(e.key==='n'){e.preventDefault();$('#whole').click()}
+ }else if(view==='judge'){
   if(e.key===' '){e.preventDefault();judgeSaveNext();return}
   if(e.key==='ArrowRight'){$('#jnext')&&$('#jnext').click();return}
   if(e.key==='ArrowLeft'){$('#jprev')&&$('#jprev').click();return}
+  if(e.key==='a'||e.key==='A'){$('#jpassrest')&&$('#jpassrest').click();return}
   const n=parseInt(e.key,10);
   if(n>=1&&n<=9){judgeToggle(n-1);return}
  }});
 addEventListener('resize',layout);
 (async()=>{
  [D,graph,samples,ann,patterns,sugg,axial,axialLinks]=await Promise.all(['records','graph','samples','annotations','patterns','suggestions','axial_codes','axial_links'].map(get));
+ axialPerTrace=await get('axial_per_trace');
  await loadJudge();
  T=Object.fromEntries(D.traces.map(t=>[t.id,t]));cur=samples[0].id;
  const backup=JSON.parse(localStorage.getItem(backupKey())||'{}');

@@ -171,27 +171,48 @@ def judge_set_many(slug: str, tid: str, values: dict) -> dict:
     return {"ok": True, "set": len(values)}
 
 
-def axial_quick(code: dict, evidence: str = "") -> dict:
-    """Add a new active axial code on the fly (e.g. while judging) and link the trace."""
-    if not code.get("name") or not code.get("definition") or not code.get("slug"):
-        return {"error": "name, definition, and slug are required"}
-    codes = read("axial_codes")
-    for c in codes:
-        if c["slug"] == code["slug"]:
-            return {"error": f"slug already exists: {code['slug']}"}
-    new = {"id": code["slug"], "slug": code["slug"], "name": code["name"],
-           "definition": code["definition"], "status": "active", "trace_ids": []}
-    if code.get("trace_id"):
-        new["trace_ids"].append(code["trace_id"])
-    codes.append(new)
-    save("axial_codes", codes)
-    if code.get("trace_id"):
-        links = read("axial_links")
-        entry = {"axial_code_id": code["slug"], "slug": code["slug"], "name": code["name"],
-                 "evidence_quote": evidence or ""}
-        links.setdefault(code["trace_id"], []).append(entry)
-        save("axial_links", links)
-    return {"ok": True, "code": new}
+def judge_note(tid: str, text: str) -> dict:
+    """Log an open-coding note on a trace (e.g. 'new failure mode not in rubric').
+    Goes to annotations.json; it does NOT create an axial code — that happens in the
+    Axial codes tab when open codes are grouped."""
+    text = (text or "").strip()
+    if not text:
+        return {"error": "note text is required"}
+    ann = read("annotations")
+    rec = ann.setdefault(tid, {"notes": [], "reviewed": False})
+    rec.setdefault("notes", []).append({"text": text, "field": "whole"})
+    save("annotations", ann)
+    return {"ok": True}
+
+
+def axial_per_trace() -> dict:
+    """Unified per-trace axial view: judge_labels (applied in Judge) merged with
+    axial_links (applied in Axial tab), so Trace and Judge show the same codes.
+    Returns {trace_id: [{slug, name, evidence_quote, source}]}"""
+    labels = read("judge_labels")
+    links = read("axial_links")
+    codes = {c["slug"]: c for c in read("axial_codes")}
+    out = {}
+    # judge_labels: code_slug -> {trace_id: "pass"|"fail"}
+    for code_slug, by_trace in labels.items():
+        c = codes.get(code_slug, {})
+        for tid, val in by_trace.items():
+            if val != "fail":
+                continue
+            out.setdefault(tid, []).append({
+                "slug": code_slug, "name": c.get("name", code_slug),
+                "evidence_quote": "", "source": "judge"})
+    # axial_links: trace_id -> [{axial_code_id, slug, name, evidence_quote}]
+    for tid, entries in links.items():
+        have = {e["slug"] for e in out.get(tid, [])}
+        for e in entries:
+            slug = e.get("slug") or e.get("axial_code_id")
+            if slug in have:
+                continue
+            out.setdefault(tid, []).append({
+                "slug": slug, "name": e.get("name", slug),
+                "evidence_quote": e.get("evidence_quote", ""), "source": "axial"})
+    return out
 
 
 def judge_stats() -> dict:
@@ -260,6 +281,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, records())
         if name == "judge/stats":
             return self.send(200, judge_stats())
+        if name == "axial_per_trace":
+            return self.send(200, axial_per_trace())
         if name == "graph" or name in FILES:
             return self.send(200, read(name))
         self.send(404, {"error": "not found"})
@@ -273,10 +296,9 @@ class Handler(BaseHTTPRequestHandler):
             return judge_set_many(body["slug"], body["trace_id"], body.get("values", {}))
         if action == "stats":
             return judge_stats()
+        if action == "note":
+            return judge_note(body["trace_id"], body.get("text", ""))
         return {"error": f"unknown judge action {action}"}
-
-    def axial_quick_add(self, body: dict):
-        return axial_quick(body, body.get("evidence", ""))
 
     def axial(self, action: str, body: dict):
         codes = read("axial_codes")
@@ -321,8 +343,6 @@ class Handler(BaseHTTPRequestHandler):
         with LOCK:
             if self.path.startswith("/api/judge/"):
                 result = self.judge(self.path.removeprefix("/api/judge/"), body)
-            elif self.path == "/api/axial/quick":
-                result = self.axial_quick_add(body)
             elif self.path.startswith("/api/axial/"):
                 result = self.axial(self.path.removeprefix("/api/axial/"), body)
                 if "error" in result:
