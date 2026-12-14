@@ -1,17 +1,27 @@
 {
  "weak_tool_design": {
-  "q001": "pass"
+  "q001": "pass",
+  "q002": "pass",
+  "q003": "pass"
  },
  "wrong_or_invented_facts": {
-  "q001": "pass"
+  "q001": "pass",
+  "q002": "pass",
+  "q003": "pass"
  },
  "tone_mismatch": {
-  "q001": "pass"
+  "q001": "pass",
+  "q002": "fail",
+  "q003": "pass"
  },
  "assumes_instead_of_asks": {
-  "q001": "pass"
+  "q001": "pass",
+  "q002": "pass",
+  "q003": "pass"
  },
  "ignores_constraints": {
-  "q001": "pass"
+  "q001": "pass",
+  "q002": "pass",
+  "q003": "pass"
  }
 }
