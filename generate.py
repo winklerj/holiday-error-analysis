@@ -19,6 +19,7 @@ MODEL = os.environ.get("GIFTBOT_MODEL", "/models/Qwen3.8-27B-UD-Q6_K_XL.gguf")
 RUN = DATA / os.environ.get("GIFTBOT_RUN", "run2")
 MAX_TURNS = 6
 TODAY = "2026-11-28"
+PARAMS = {"temperature": 0.7, "chat_template_kwargs": {"enable_thinking": True}, "tools": tools.SPECS}
 
 QUERY_PROMPT = """We are generating synthetic user queries for a holiday gift-shopping assistant.
 It suggests gifts from a store catalog, compares options by budget, answers
@@ -108,7 +109,7 @@ def make_queries():
 def run_trace(row: dict, system: str) -> dict:
     """One query through the tool loop. Every model turn and tool result is kept."""
     messages = [{"role": "system", "content": system}, {"role": "user", "content": row["query"]}]
-    params = {"temperature": 0.7, "chat_template_kwargs": {"enable_thinking": True}, "tools": tools.SPECS}
+    params = PARAMS
     request = {"model": MODEL, "messages": list(messages), **params}
     steps, outcome, response, reasoning = [], "turn_cap", "", ""
     for _ in range(MAX_TURNS):

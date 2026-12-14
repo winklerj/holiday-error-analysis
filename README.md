@@ -88,6 +88,16 @@ python3 review/server.py --run run2
 
 Open http://127.0.0.1:8765. Notes save to `error_discovery_data/run2/annotations.json`. The 20 samples (seed 42) include at most 4 `OUT_OF_SCOPE`. The `run1` review state is in `error_discovery_data/run1/`.
 
+## Chat app
+
+```bash
+uv run chat.py
+```
+
+Open http://127.0.0.1:7860. It runs the `run2` bot (same prompt, params and tools) with follow-up turns. Needs `uv` and Tailscale access to the model server; `uv` installs Gradio. Earlier tool results are not sent back on follow-up turns.
+
+The holiday effects are in `chat_fx.js`. The sky, snow and confetti need WebGPU; without it the page falls back to CSS snow. The top-right button cycles Unhinged, Cozy and Still; reduced-motion settings start it on Still.
+
 ## Labeling format
 
 - `data/notes.json`: one note per trace id. `null` means reviewed with nothing wrong. A missing id means not reviewed.
