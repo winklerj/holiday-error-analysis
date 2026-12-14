@@ -38,7 +38,7 @@ mark.pending{background:#fdba74}mark.hot{outline:2px solid #111}
 @media(max-width:1200px){.layout{flex-wrap:wrap}#ref{width:100%;position:static;max-height:300px}}
 </style></head><body>
 <header>
- <button data-view="trace" class="on">Trace</button><button data-view="axial">Axial codes</button><button data-view="judge">Judge</button><button data-view="map">Map</button><button data-view="progress">Progress</button>
+ <button data-view="map" class="on">Map</button><button data-view="trace">Trace</button><button data-view="axial">Axial codes</button><button data-view="judge">Judge</button><button data-view="progress">Progress</button>
  <span class="spacer"></span>
  <select id="scope"><option value="sample">Sample</option><option value="all">All traces</option></select>
  <button id="prev">&larr;</button><span id="pos" class="muted"></span><button id="next">&rarr;</button>
@@ -51,7 +51,7 @@ mark.pending{background:#fdba74}mark.hot{outline:2px solid #111}
 const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const get=n=>fetch('/api/'+n).then(r=>{if(!r.ok)throw Error(n);return r.json()});
 const post=(n,b)=>fetch('/api/'+n,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>{if(!r.ok)throw Error(n)});
-let D,T,graph,samples,ann,patterns,sugg,axial=[],axialLinks={},view='trace',cur=null,pending=null,flags={};
+let D,T,graph,samples,ann,patterns,sugg,axial=[],axialLinks={},view='map',cur=null,pending=null,flags={};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const rec=id=>ann[id]||{reviewed:false,notes:[]};
 const ids=()=>$('#scope').value==='all'?D.traces.map(t=>t.id):samples.map(s=>s.id);
@@ -326,12 +326,29 @@ function hull(p){p=[...p].sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const cross=(o,a,b)=
  const half=pts=>{const h=[];for(const q of pts){while(h.length>1&&cross(h.at(-2),h.at(-1),q)<=0)h.pop();h.push(q)}h.pop();return h};return [...half(p),...half([...p].reverse())]}
 function renderMap(){
  const xs=graph.map(g=>g.x),ys=graph.map(g=>g.y),sc=(v,a,size)=>30+(v-Math.min(...a))/(Math.max(...a)-Math.min(...a))*(size-60);
- const pts=graph.map(g=>({...g,px:sc(g.x,xs,1000),py:sc(g.y,ys,600)}));let out='';
- for(let c=0;c<8;c++){const h=hull(pts.filter(p=>p.cluster===c).map(p=>[p.px,p.py]));if(h.length>2)out+=`<polygon points="${h.join(' ')}" fill="${COLORS[c]}" opacity=".07"/>`}
+ const pts=graph.map(g=>({...g,px:sc(g.x,xs,1000),py:sc(g.y,ys,600)}));let out='',tags='';
+ const share=(m,k)=>Object.entries(m.reduce((n,p)=>(n[T[p.id][k]]=(n[T[p.id][k]]||0)+1,n),{})).filter(([,n])=>n>=m.length*.3).sort((a,b)=>b[1]-a[1]).map(([v])=>v.toLowerCase().replaceAll('_',' ')).join(' / ')||'mixed';
+ const areas=[...new Set(pts.map(p=>p.cluster))].sort((a,b)=>a-b).map(c=>{const m=pts.filter(p=>p.cluster===c),h=hull(m.map(p=>[p.px,p.py]));
+  return {m,h:h.length?h:m.map(p=>[p.px,p.py]),color:COLORS[c%COLORS.length],lines:[share(m,'feature'),`${share(m,'scenario')} (${m.length})`]}});
+ const inside=([x,y],h)=>h.reduce((odd,[ax,ay],i)=>{const [bx,by]=h.at(i-1);return (ay>y)!==(by>y)&&x<(bx-ax)*(y-ay)/(by-ay)+ax?!odd:odd},false);
+ const placed=[];
+ for(const {h,color,lines} of areas){if(h.length>2)out+=`<polygon points="${h.join(' ')}" fill="${color}" opacity=".07"/>`;
+  // Try spots just outside each corner and edge of the area; keep the one that covers the least.
+  const w=Math.max(...lines.map(l=>l.length))*7.2,H=32,cx=h.reduce((s,q)=>s+q[0],0)/h.length,cy=h.reduce((s,q)=>s+q[1],0)/h.length;
+  const spots=h.flatMap(([x,y],i)=>{const [nx,ny]=h[(i+1)%h.length];return [[x,y],[(x+nx)/2,(y+ny)/2]]}).flatMap(([x,y])=>[8,24,48].map(gap=>{
+   const d=Math.hypot(x-cx,y-cy)||1,ux=(x-cx)/d,uy=(y-cy)/d,box={x:x+ux*(gap+w/2*Math.abs(ux))-w/2,y:y+uy*(gap+H/2*Math.abs(uy))-H/2,w,h:H};
+   const probes=[0,.25,.5,.75,1].flatMap(i=>[0,.5,1].map(j=>[box.x+i*w,box.y+j*H]));
+   const cost=gap+1000*placed.filter(o=>box.x<o.x+o.w&&o.x<box.x+w&&box.y<o.y+o.h&&o.y<box.y+H).length
+    +100*pts.filter(p=>p.px>box.x-8&&p.px<box.x+w+8&&p.py>box.y-8&&p.py<box.y+H+8).length
+    +probes.reduce((s,q)=>s+areas.reduce((n,o)=>n+(inside(q,o.h)?(o.h===h?20:5):0),0),0)
+    +(box.x<-90||box.x+w>1090||box.y<-20||box.y+H>620?10000:0);
+   return {...box,cost}}));
+  const best=spots.reduce((a,b)=>b.cost<a.cost?b:a);placed.push(best);
+  tags+=`<text text-anchor="middle" font-size="13" font-weight="700" fill="${color}" stroke="#fff" stroke-width="4" paint-order="stroke" pointer-events="none">${lines.map((l,i)=>`<tspan x="${best.x+w/2}" y="${best.y+13+i*15}">${esc(l)}</tspan>`).join('')}</text>`}
  for(const p of pts){const t=T[p.id],inS=samples.some(s=>s.id===p.id),r=ann[p.id],size=inS?8:5;
   const a=`data-id2="${p.id}" fill="${r?'#f59e0b':COLORS[p.cluster]}" stroke="${inS?'#111':'none'}" stroke-width="2" style="cursor:pointer"`;
   out+=t.scenario==='CLEAR'?`<circle cx="${p.px}" cy="${p.py}" r="${size}" ${a}/>`:t.scenario==='VAGUE'?`<rect x="${p.px-size}" y="${p.py-size}" width="${2*size}" height="${2*size}" ${a}/>`:`<path d="M${p.px} ${p.py-size-2}L${p.px+size+1} ${p.py+size}H${p.px-size-1}Z" ${a}/>`}
- $('#main').innerHTML=`<p class="muted">Circle: clear. Square: vague. Triangle: out of scope. Dark border: in sample. Orange: noted or reviewed.</p><svg viewBox="0 0 1000 600">${out}</svg>`;
+ $('#main').innerHTML=`<div style="margin-bottom:10px;font-size:13px">Each query was generated from a tuple of three dimensions:${['feature','recipient','scenario'].map(k=>`<div><b>${k[0].toUpperCase()+k.slice(1)}</b>: ${Object.entries(D.traces.reduce((n,t)=>(n[t[k]]=(n[t[k]]||0)+1,n),{})).map(([v,n])=>`${esc(v.toLowerCase().replaceAll('_',' '))} (${n})`).join(' · ')}</div>`).join('')}</div><p class="muted">Circle: clear. Square: vague. Triangle: out of scope. Dark border: in sample. Orange: noted or reviewed.<br>Shaded areas are automatic clusters of similar traces (used to pick the sample), not failure modes. Each label gives the main feature, then scenario (trace count).</p><svg viewBox="-100 -30 1200 660">${out}${tags}</svg>`;
  document.querySelectorAll('[data-id2]').forEach(el=>{const id=el.dataset.id2;el.onclick=()=>{$('#tip').style.display='none';if(!samples.some(s=>s.id===id))$('#scope').value='all';go(id)};
   el.onmousemove=e=>{const tip=$('#tip');tip.style.display='block';tip.style.left=Math.min(e.clientX+12,innerWidth-340)+'px';tip.style.top=e.clientY+12+'px';tip.textContent=`${id} · ${T[id].feature} · ${rec(id).notes.length} notes · ${T[id].query}`};el.onmouseleave=()=>$('#tip').style.display='none'});
 }

@@ -7,7 +7,7 @@ import sys
 from playwright.sync_api import sync_playwright
 
 URL = "http://127.0.0.1:8799/"
-TABS = ["Trace", "Axial codes", "Judge", "Map", "Progress"]
+TABS = ["Map", "Trace", "Axial codes", "Judge", "Progress"]
 
 errors: list[str] = []
 
@@ -20,7 +20,9 @@ def main():
         page.goto(URL, wait_until="networkidle")
         page.wait_for_timeout(800)  # let the initial fetches settle
 
-        # 1. Initial Trace view should render a trace id and the review button.
+        # 1. Map is the initial view; Trace renders a trace id and the review button.
+        assert page.locator("main svg").count() == 1, "Map is not the initial view"
+        page.click('button[data-view="trace"]'); page.wait_for_timeout(400)
         body = page.inner_text("main")
         assert "Mark reviewed" in body or "Reviewed" in body, f"Trace view missing review button. main={body[:200]!r}"
         assert page.locator("#rev").count() == 1, "Trace view #rev button missing"
