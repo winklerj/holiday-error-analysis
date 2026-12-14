@@ -52,7 +52,7 @@ After the talk, once you have human labels: `eval-write-judge-prompt` (needs at 
 
 ## Live traces (run before the talk)
 
-Uses the llama.cpp server on `localhost:11434` (`Qwen3.8-27B`). Override with `GIFTBOT_URL` and `GIFTBOT_MODEL`.
+Uses the llama.cpp server on `http://127.0.0.1:11434` over Tailscale (`Qwen3.8-27B`). Override with `GIFTBOT_URL` and `GIFTBOT_MODEL`.
 
 | Run | Bot | Traces |
 |---|---|---|
