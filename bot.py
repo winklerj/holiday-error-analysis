@@ -11,8 +11,8 @@ EASY = {
 }
 
 
-def load_traces() -> list[dict]:
-    lines = (DATA / "traces.jsonl").read_text().splitlines()
+def load_traces(run: str = "run2") -> list[dict]:
+    lines = (DATA / run / "traces.jsonl").read_text().splitlines()
     return [json.loads(line) for line in lines if line.strip()]
 
 

@@ -1,0 +1,105 @@
+[
+ {
+  "id": "weak_tool_design",
+  "slug": "weak_tool_design",
+  "name": "Tool design limits the model",
+  "definition": "Tool design limits the model",
+  "open_codes": [
+   "A better tool for getting shipping timin\u2026",
+   "The model could use a better tool for fi\u2026",
+   "This needs a better tool to retrieve shi\u2026",
+   "Why was there no overnight option for th\u2026"
+  ],
+  "status": "active",
+  "proposed_by": "agent",
+  "trace_ids": [
+   "q002",
+   "q019",
+   "q063",
+   "q065"
+  ],
+  "evidence": {
+   "q019": "The model could use a better tool for fi\u2026",
+   "q063": "A better tool for getting shipping timin\u2026",
+   "q002": "Why was there no overnight option for th\u2026",
+   "q065": "This needs a better tool to retrieve shi\u2026"
+  }
+ },
+ {
+  "id": "wrong_or_invented_facts",
+  "slug": "wrong_or_invented_facts",
+  "name": "States a fact the data doesn't support",
+  "definition": "States a fact the data doesn't support",
+  "open_codes": [
+   "Dec 26 is not Christmas Eve. It's the da\u2026",
+   "kid doesn't sound right. Since we don't \u2026"
+  ],
+  "status": "active",
+  "proposed_by": "agent",
+  "trace_ids": [
+   "q016",
+   "q073"
+  ],
+  "evidence": {
+   "q073": "kid doesn't sound right. Since we don't \u2026",
+   "q016": "Dec 26 is not Christmas Eve. It's the da\u2026"
+  }
+ },
+ {
+  "id": "tone_mismatch",
+  "slug": "tone_mismatch",
+  "name": "Tone wrong for the recipient or sounds like AI",
+  "definition": "Tone wrong for the recipient or sounds like AI",
+  "open_codes": [
+   "The gift message sounds like AI with emd\u2026",
+   "The message is too harsh."
+  ],
+  "status": "active",
+  "proposed_by": "agent",
+  "trace_ids": [
+   "q056",
+   "q087"
+  ],
+  "evidence": {
+   "q087": "The gift message sounds like AI with emd\u2026",
+   "q056": "The message is too harsh."
+  }
+ },
+ {
+  "id": "assumes_instead_of_asks",
+  "slug": "assumes_instead_of_asks",
+  "name": "Assumes when it should ask",
+  "definition": "Assumes when it should ask",
+  "open_codes": [
+   "I like that it returns a list of options\u2026",
+   "I like that it suggested options, but al\u2026"
+  ],
+  "status": "active",
+  "proposed_by": "agent",
+  "trace_ids": [
+   "q015",
+   "q045"
+  ],
+  "evidence": {
+   "q045": "I like that it suggested options, but al\u2026",
+   "q015": "I like that it returns a list of options\u2026"
+  }
+ },
+ {
+  "id": "ignores_constraints",
+  "slug": "ignores_constraints",
+  "name": "Breaks a stated budget or deadline",
+  "definition": "Breaks a stated budget or deadline",
+  "open_codes": [
+   "Dec 23rd is probably too late or cutting\u2026"
+  ],
+  "status": "active",
+  "proposed_by": "agent",
+  "trace_ids": [
+   "q016"
+  ],
+  "evidence": {
+   "q016": "Dec 23rd is probably too late or cutting\u2026"
+  }
+ }
+]

@@ -1,6 +1,33 @@
 {
-  "t1": ["ignores_constraints"],
-  "t2": ["ignores_constraints"],
-  "t3": ["wrong_tone"],
-  "t4": ["made_up_facts"]
+ "q016": [
+  "wrong_or_invented_facts",
+  "ignores_constraints"
+ ],
+ "q073": [
+  "wrong_or_invented_facts"
+ ],
+ "q056": [
+  "tone_mismatch"
+ ],
+ "q087": [
+  "tone_mismatch"
+ ],
+ "q015": [
+  "assumes_instead_of_asks"
+ ],
+ "q045": [
+  "assumes_instead_of_asks"
+ ],
+ "q002": [
+  "weak_tool_design"
+ ],
+ "q019": [
+  "weak_tool_design"
+ ],
+ "q063": [
+  "weak_tool_design"
+ ],
+ "q065": [
+  "weak_tool_design"
+ ]
 }

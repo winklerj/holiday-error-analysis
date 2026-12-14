@@ -1,1 +1,64 @@
-{}
+{
+ "weak_tool_design": {
+  "description": "Did the model guess or waste turns because a tool returned too little or too much?",
+  "count": 4,
+  "example_ids": [
+   "q002",
+   "q019",
+   "q063",
+   "q065"
+  ],
+  "example_quotes": [
+   "Why was there no overnight option for this item?",
+   "The model could use a better tool for finding shipping options",
+   "A better tool for getting shipping timing would make the results better. It guessed on checking shipping options on 4 items and only 2 of them fit. It may have eliminated some options that would fit by taking this approach.",
+   "This needs a better tool to retrieve shipping options. It should just return the options needed instead of having to put all the bad options into the context."
+  ]
+ },
+ "wrong_or_invented_facts": {
+  "description": "Did it state a fact the catalog/policies don't support, or get a date wrong?",
+  "count": 2,
+  "example_ids": [
+   "q016",
+   "q073"
+  ],
+  "example_quotes": [
+   "Dec 26 is not Christmas Eve. It's the day after Christmas and would be late.",
+   "kid doesn't sound right. Since we don't know whether it's a son or daughter, it could be \"I'm so grateful to have you as a mom.\""
+  ]
+ },
+ "tone_mismatch": {
+  "description": "Is the tone wrong for the recipient, or does it sound like AI?",
+  "count": 2,
+  "example_ids": [
+   "q056",
+   "q087"
+  ],
+  "example_quotes": [
+   "The message is too harsh.",
+   "The gift message sounds like AI with emdashes, sentences with multiple thoughts. It should sound more like a friend"
+  ]
+ },
+ "assumes_instead_of_asks": {
+  "description": "Did it assume preferences when it should have asked a clarifying question?",
+  "count": 2,
+  "example_ids": [
+   "q015",
+   "q045"
+  ],
+  "example_quotes": [
+   "",
+   "I noticed that we can define what reasonable means. The inventory price range was used to determine what reasonable meant."
+  ]
+ },
+ "ignores_constraints": {
+  "description": "Did it break a stated budget, deadline, or shipping date?",
+  "count": 1,
+  "example_ids": [
+   "q016"
+  ],
+  "example_quotes": [
+   "Dec 26 is not Christmas Eve. It's the day after Christmas and would be late."
+  ]
+ }
+}

@@ -1,0 +1,88 @@
+{
+ "q002": [
+  {
+   "axial_code_id": "weak_tool_design",
+   "slug": "weak_tool_design",
+   "name": "Tool design limits the model",
+   "evidence_quote": "Why was there no overnight option for th…"
+  }
+ ],
+ "q019": [
+  {
+   "axial_code_id": "weak_tool_design",
+   "slug": "weak_tool_design",
+   "name": "Tool design limits the model",
+   "evidence_quote": "The model could use a better tool for fi…"
+  }
+ ],
+ "q063": [
+  {
+   "axial_code_id": "weak_tool_design",
+   "slug": "weak_tool_design",
+   "name": "Tool design limits the model",
+   "evidence_quote": "A better tool for getting shipping timin…"
+  }
+ ],
+ "q065": [
+  {
+   "axial_code_id": "weak_tool_design",
+   "slug": "weak_tool_design",
+   "name": "Tool design limits the model",
+   "evidence_quote": "This needs a better tool to retrieve shi…"
+  }
+ ],
+ "q016": [
+  {
+   "axial_code_id": "wrong_or_invented_facts",
+   "slug": "wrong_or_invented_facts",
+   "name": "States a fact the data doesn't support",
+   "evidence_quote": "Dec 26 is not Christmas Eve. It's the da…"
+  },
+  {
+   "axial_code_id": "ignores_constraints",
+   "slug": "ignores_constraints",
+   "name": "Breaks a stated budget or deadline",
+   "evidence_quote": "Dec 23rd is probably too late or cutting…"
+  }
+ ],
+ "q073": [
+  {
+   "axial_code_id": "wrong_or_invented_facts",
+   "slug": "wrong_or_invented_facts",
+   "name": "States a fact the data doesn't support",
+   "evidence_quote": "kid doesn't sound right. Since we don't …"
+  }
+ ],
+ "q056": [
+  {
+   "axial_code_id": "tone_mismatch",
+   "slug": "tone_mismatch",
+   "name": "Tone wrong for the recipient or sounds like AI",
+   "evidence_quote": "The message is too harsh."
+  }
+ ],
+ "q087": [
+  {
+   "axial_code_id": "tone_mismatch",
+   "slug": "tone_mismatch",
+   "name": "Tone wrong for the recipient or sounds like AI",
+   "evidence_quote": "The gift message sounds like AI with emd…"
+  }
+ ],
+ "q015": [
+  {
+   "axial_code_id": "assumes_instead_of_asks",
+   "slug": "assumes_instead_of_asks",
+   "name": "Assumes when it should ask",
+   "evidence_quote": "I like that it returns a list of options…"
+  }
+ ],
+ "q045": [
+  {
+   "axial_code_id": "assumes_instead_of_asks",
+   "slug": "assumes_instead_of_asks",
+   "name": "Assumes when it should ask",
+   "evidence_quote": "I like that it suggested options, but al…"
+  }
+ ]
+}

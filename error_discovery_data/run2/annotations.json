@@ -1,6 +1,6 @@
 {
  "q087": {
-  "reviewed": true,
+  "reviewed": false,
   "notes": [
    {
     "id": "mxkn5vct1vdi",
@@ -11,10 +11,6 @@
     "created_at": "2026-12-12T16:40:55.805Z"
    }
   ]
- },
- "q062": {
-  "reviewed": true,
-  "notes": []
  },
  "q045": {
   "reviewed": true,
@@ -38,7 +34,7 @@
   ]
  },
  "q015": {
-  "reviewed": false,
+  "reviewed": true,
   "notes": [
    {
     "id": "mxkngl9u0jn9",
@@ -72,7 +68,7 @@
   ]
  },
  "q019": {
-  "reviewed": false,
+  "reviewed": true,
   "notes": [
    {
     "id": "mxkntakctpbr",
@@ -93,7 +89,7 @@
    {
     "id": "mxknzjmyilco",
     "field": "response",
-    "quote": "The one true gardening item (Desk Plant Kit, $25) can't make Dec 20 — even overnight lands Dec 28",
+    "quote": "The one true gardening item (Desk Plant Kit, $25) can't make Dec 20 \u2014 even overnight lands Dec 28",
     "occurrence": 0,
     "text": "I like that it stated this would be the best gift, but also presented options that would work since this didn't",
     "created_at": "2026-12-12T17:04:00.298Z"
@@ -101,10 +97,107 @@
    {
     "id": "mxko0ogfr0j3",
     "field": "response",
-    "quote": "Insulated Water Bottle – $35, arrives Dec 14 (standard). Genuinely handy for garden days; sleek steel.Ceramic Mug – $18, arrives Dec 8. Classic stoneware for garden tea/coffee.Linen Journal – $16, arrives Dec 7. Nice for planting notes.Soy Candle Trio – $32, arrives Dec 12. A cozy, elegant touch.",
+    "quote": "Insulated Water Bottle \u2013 $35, arrives Dec 14 (standard). Genuinely handy for garden days; sleek steel.Ceramic Mug \u2013 $18, arrives Dec 8. Classic stoneware for garden tea/coffee.Linen Journal \u2013 $16, arrives Dec 7. Nice for planting notes.Soy Candle Trio \u2013 $32, arrives Dec 12. A cozy, elegant touch.",
     "occurrence": 0,
     "text": "I like that it relates how a gardener could use it.",
     "created_at": "2026-12-12T17:04:53.199Z"
+   }
+  ]
+ },
+ "q005": {
+  "reviewed": false,
+  "notes": []
+ },
+ "q016": {
+  "reviewed": true,
+  "notes": [
+   {
+    "id": "mxlxtvemqcsx",
+    "field": "response",
+    "quote": "Dec 26. Safe, but that's Christmas Eve",
+    "occurrence": 0,
+    "text": "Dec 26 is not Christmas Eve. It's the day after Christmas and would be late.",
+    "created_at": "2026-12-13T14:27:17.950Z"
+   },
+   {
+    "id": "mxlxy6pojl98",
+    "field": "response",
+    "quote": "$28, arrives Dec 23. Classic, works for almost anyone.",
+    "occurrence": 0,
+    "text": "Dec 23rd is probably too late or cutting it close. Typically if you exchange gifts with a coworker it would happen earlier. So this is a bad suggestion.",
+    "created_at": "2026-12-13T14:30:39.228Z"
+   }
+  ]
+ },
+ "q047": {
+  "reviewed": false,
+  "notes": []
+ },
+ "q051": {
+  "reviewed": false,
+  "notes": []
+ },
+ "q038": {
+  "reviewed": false,
+  "notes": []
+ },
+ "q063": {
+  "reviewed": true,
+  "notes": [
+   {
+    "id": "mxlyy9o5g6jp",
+    "field": "reason0",
+    "quote": "I'll call get_shipping_options in parallel for coffee, mug, journal, and possibly chocolate with deliver_by 2026-12-04.",
+    "occurrence": 0,
+    "text": "A better tool for getting shipping timing would make the results better. It guessed on checking shipping options on 4 items and only 2 of them fit. It may have eliminated some options that would fit by taking this approach.",
+    "created_at": "2026-12-13T14:58:42.677Z"
+   }
+  ]
+ },
+ "q049": {
+  "reviewed": false,
+  "notes": []
+ },
+ "q021": {
+  "reviewed": false,
+  "notes": []
+ },
+ "q002": {
+  "reviewed": true,
+  "notes": [
+   {
+    "id": "mxlz7qps8nvt",
+    "field": "tool0-0",
+    "quote": "{\"product_id\":\"blanket\",\"deliver_by\":\"2026-12-15\"}Method$ArrivesMeets deadlinestandard02026-12-22noexpress122026-12-19no",
+    "occurrence": 0,
+    "text": "Why was there no overnight option for this item?",
+    "created_at": "2026-12-13T15:06:04.673Z"
+   }
+  ]
+ },
+ "q065": {
+  "reviewed": true,
+  "notes": [
+   {
+    "id": "mxlzc6dwnjd3",
+    "field": "reason1",
+    "quote": "I could check all of them just to be safe.",
+    "occurrence": 0,
+    "text": "This needs a better tool to retrieve shipping options. It should just return the options needed instead of having to put all the bad options into the context.",
+    "created_at": "2026-12-13T15:09:31.604Z"
+   }
+  ]
+ },
+ "q056": {
+  "reviewed": true,
+  "notes": [
+   {
+    "id": "mxlzk398pu2c",
+    "field": "response",
+    "quote": "They say everyone has a gift. Yours is complaining. So here's something to complain about. You're welcome. \u2014 Your favorite sibling (still)",
+    "occurrence": 0,
+    "text": "The message is too harsh.",
+    "created_at": "2026-12-13T15:15:40.796Z"
    }
   ]
  }

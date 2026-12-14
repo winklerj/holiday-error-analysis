@@ -38,7 +38,7 @@ mark.pending{background:#fdba74}mark.hot{outline:2px solid #111}
 @media(max-width:1200px){.layout{flex-wrap:wrap}#ref{width:100%;position:static;max-height:300px}}
 </style></head><body>
 <header>
- <button data-view="trace" class="on">Trace</button><button data-view="map">Map</button><button data-view="progress">Progress</button>
+ <button data-view="trace" class="on">Trace</button><button data-view="axial">Axial codes</button><button data-view="judge">Judge</button><button data-view="map">Map</button><button data-view="progress">Progress</button>
  <span class="spacer"></span>
  <select id="scope"><option value="sample">Sample</option><option value="all">All traces</option></select>
  <button id="prev">&larr;</button><span id="pos" class="muted"></span><button id="next">&rarr;</button>
@@ -51,7 +51,7 @@ mark.pending{background:#fdba74}mark.hot{outline:2px solid #111}
 const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const get=n=>fetch('/api/'+n).then(r=>{if(!r.ok)throw Error(n);return r.json()});
 const post=(n,b)=>fetch('/api/'+n,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>{if(!r.ok)throw Error(n)});
-let D,T,graph,samples,ann,patterns,sugg,view='trace',cur=null,pending=null,flags={};
+let D,T,graph,samples,ann,patterns,sugg,axial=[],axialLinks={},view='trace',cur=null,pending=null,flags={};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const rec=id=>ann[id]||{reviewed:false,notes:[]};
 const ids=()=>$('#scope').value==='all'?D.traces.map(t=>t.id):samples.map(s=>s.id);
@@ -167,6 +167,116 @@ async function resolve(list,accept){
  await post('suggestions/resolve',{ids:list});sugg=sugg.filter(s=>!list.includes(s.id));render();
 }
 function go(id){cur=id;show('trace')}
+async function loadAxial(){[axial,axialLinks]=await Promise.all([get('axial_codes'),get('axial_links')])}
+async function axialPost(action,body={}){await fetch('/api/axial/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});await loadAxial();if(view==='axial')renderAxial()}
+function renderAxial(){
+ const active=axial.filter(c=>c.status==='active'),cand=axial.filter(c=>c.status==='candidate');
+ const tagged=new Set(Object.keys(axialLinks)).size;
+ $('#main').innerHTML=`
+  <div class="muted" style="margin-bottom:12px"><b>${active.length} active</b> axial codes · ${tagged} traces tagged · <b>${cand.length} candidates</b> awaiting your decision</div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">
+   <button id="axpropose">Group open codes</button>
+   <button id="axapply" ${active.length?'':'disabled'}>Tag all traces with active codes</button>
+  </div>
+  ${cand.length?`<h3>Candidates — accept, merge, or delete</h3>
+  <table><tr><th></th><th>Name</th><th>Definition</th><th>Open codes</th><th>Traces</th><th></th></tr>
+  ${cand.map(c=>`<tr>
+   <td><input type="checkbox" class="axsel" value="${esc(c.id)}"></td>
+   <td><b>${esc(c.name)}</b></td>
+   <td class="muted">${esc(c.definition)}</td>
+   <td class="muted">${c.open_codes.map(esc).join(', ')||'—'}</td>
+   <td>${c.trace_ids.map(i=>`<a href="#" data-go="${esc(i)}">${esc(i)}</a>`).join(', ')}</td>
+   <td><button class="axaccept" data-id="${esc(c.id)}">Accept</button> <button class="axdel" data-id="${esc(c.id)}">Delete</button></td>
+  </tr>`).join('')}</table>
+  <button id="axmerge" style="margin-top:8px" disabled>Merge selected (${document.querySelectorAll('.axsel:checked').length})</button>`:''}
+  ${active.length?`<h3>Active axial codes</h3>
+  <table><tr><th>Name</th><th>Definition</th><th>Traces</th><th>Rate</th></tr>
+  ${active.map(c=>`<tr>
+   <td><b>${esc(c.name)}</b></td><td class="muted">${esc(c.definition)}</td>
+   <td>${c.trace_ids.map(i=>`<a href="#" data-go="${esc(i)}">${esc(i)}</a>`).join(', ')}</td>
+   <td>${(c.trace_ids.length/D.traces.length*100).toFixed(0)}% of ${D.traces.length}</td>
+  </tr>`).join('')}</table>`:''}
+  ${!axial.length&&!cand.length?'<p class="muted">No axial codes yet. Click <b>Group open codes</b> to cluster your notes into candidate failure modes, then accept or merge them.</p>':''}`;
+ document.querySelectorAll('.axsel').forEach(cb=>cb.onchange=()=>{const n=document.querySelectorAll('.axsel:checked').length;const m=$('#axmerge');if(m){m.textContent=`Merge selected (${n})`;m.disabled=n<2}});
+ $('#axpropose').onclick=()=>axialPost('propose');
+ $('#axapply')&&($('#axapply').onclick=async()=>{const r=await fetch('/api/axial/apply',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(x=>x.json());alert(`Tagged ${r.links_written} trace–code links`);await loadAxial();renderAxial()});
+ const mg=$('#axmerge');if(mg)mg.onclick=()=>axialPost('merge',{ids:[...document.querySelectorAll('.axsel:checked')].map(x=>x.value)});
+ document.querySelectorAll('.axaccept').forEach(b=>b.onclick=()=>axialPost('accept',{id:b.dataset.id}));
+ document.querySelectorAll('.axdel').forEach(b=>b.onclick=()=>axialPost('delete',{id:b.dataset.id}));
+ document.querySelectorAll('[data-go]').forEach(el=>el.onclick=e=>{e.preventDefault();go(el.dataset.go)});
+}
+let J={code:null,idx:0,labels:{},stats:null};
+async function loadJudge(){J.stats=await get('judge/stats');J.labels=await get('judge_labels')}
+async function judgeSet(value){
+ await post('judge/set',{slug:J.code,trace_id:Jcur(),value});
+ await loadJudge();renderJudge();
+}
+function Jcur(){const list=D.traces.map(t=>t.id);return list[J.idx]||list[0]}
+function renderJudge(){
+ const active=axial.filter(c=>c.status==='active');
+ if(!active.length){$('#main').innerHTML='<p class="muted">No active axial codes. Go to the <b>Axial codes</b> tab and accept at least one first.</p>';return}
+ if(!J.code||!active.some(c=>c.slug===J.code))J.code=active[0].slug;
+ const s=J.stats||{per_code:[],total_traces:D.traces.length,labeled_traces:0};
+ const total=D.traces.length;
+ const code=active.find(c=>c.slug===J.code);
+ // Dashboard: big-number stats across all codes.
+ const totalLabeled=Object.values(J.labels).reduce((a,b)=>a+Object.keys(b).length,0);
+ const totalFails=Object.values(J.labels).reduce((a,b)=>a+Object.values(b).filter(v=>v==='fail').length,0);
+ const overallRate=totalLabeled?(totalFails/totalLabeled*100):0;
+ const covered=s.total_traces?(s.labeled_traces/s.total_traces*100):0;
+ const cards=[
+  {label:'traces',value:total,sub:'in dataset'},
+  {labeled:1,label:'labeled',value:totalLabeled,sub:`${covered.toFixed(0)}% of traces × codes`},
+  {label:'errors',value:totalFails,sub:`${overallRate.toFixed(0)}% error rate`},
+  {label:'codes',value:active.length,sub:'active in rubric'},
+ ];
+ $('#main').innerHTML=`
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
+   ${cards.map(c=>`<div style="background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:14px">
+     <div style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#6b7280">${c.label}</div>
+     <div style="font-size:28px;font-weight:700;margin:2px 0">${c.value}</div>
+     <div class="muted" style="font-size:12px">${c.sub}</div>
+    </div>`).join('')}
+  </div>
+  <h3>Rubric — error rate per axial code</h3>
+  <table style="margin-bottom:18px"><tr><th>Code</th><th>Question</th><th style="text-align:right">Labeled</th><th style="text-align:right">Pass</th><th style="text-align:right">Fail</th><th style="width:26%">Error rate</th></tr>
+  ${s.per_code.map(r=>`<tr style="cursor:pointer" class="${r.slug===J.code?'jrow-on':''}" data-slug="${esc(r.slug)}">
+   <td><b>${esc(r.name)}</b></td>
+   <td class="muted">${esc(r.definition)}</td>
+   <td style="text-align:right">${r.labeled}/${total}</td>
+   <td style="text-align:right;color:#16a34a">${r.pass}</td>
+   <td style="text-align:right;color:#dc2626">${r.fail}</td>
+   <td><div style="background:#f3f4f6;border-radius:3px;height:14px;position:relative">
+     <div style="background:${r.error_rate==null?'#d1d5db':'#dc2626'};height:100%;border-radius:3px;width:${r.error_rate==null?0:Math.min(100,r.error_rate*100)}%"></div>
+    </div><span class="muted" style="font-size:12px">${r.error_rate==null?'—':(r.error_rate*100).toFixed(0)+'%'}</span></td>
+  </tr>`).join('')}</table>
+  <h3>Labeling: <b>${esc(code.name)}</b></h3>
+  <p class="muted">${esc(code.definition)} — answer for each trace, then move on. Labels save as you go.</p>
+  <div style="display:flex;gap:8px;align-items:center;margin:10px 0">
+   <button id="jprev">&larr;</button><span id="jpos" class="muted"></span><button id="jnext">Next &rarr;</button>
+   <span class="spacer"></span>
+   <button id="jpass" style="background:#16a34a;color:#fff;border-color:#16a34a">Pass (P)</button>
+   <button id="jfail" style="background:#dc2626;color:#fff;border-color:#dc2626">Fail (F)</button>
+  </div>
+  <div id="jtrace"></div>
+  <p class="muted" style="margin-top:14px;max-width:760px">These Pass/Fail labels, across all traces and codes, are the human-labeled dataset. An LLM-as-a-Judge is written per code (binary, one failure mode, few-shot examples from here) and validated against these labels (train/dev/test, TPR &amp; TNR &gt; 90%) before it scores new traces automatically.</p>`;
+ // trace panel — same layout as the Trace view but focused on the current trace.
+ const t=T[Jcur()];
+ $('#jtrace').innerHTML=`<div style="background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:14px">
+  <div><span class="badge">${esc(t.id)}</span><span class="badge">${esc(t.feature)}</span><span class="badge">${esc(t.scenario)}</span></div>
+  <div class="turn user" style="margin-top:10px"><h4>Shopper</h4><div class="text">${md(t.query)}</div></div>
+  ${(t.steps||[]).map((st,i)=>st.calls.map((c,j)=>`<div class="turn tool"><h4>Tool: ${esc(c.name)}</h4><div class="text"><code>${esc(c.arguments)}</code></div></div>`).join('')).join('')}
+  <div class="turn bot"><h4>Assistant</h4><div class="text">${md(t.response)}</div></div>
+  ${((J.labels[J.code]||{})[Jcur()]||'')?`<div class="muted" style="margin-top:8px">Current label: <b style="color:${J.labels[J.code][Jcur()]==='fail'?'#dc2626':'#16a34a'}">${(J.labels[J.code]||{})[Jcur()]}</b> — click Pass/Fail to change</div>`:'<div class="muted" style="margin-top:8px">Unlabeled</div>'}
+ </div>`;
+ const list=D.traces.map(t=>t.id);
+ $('#jpos').textContent=`${J.idx+1} of ${list.length} · ${Jcur()}`;
+ $('#jprev').onclick=()=>{J.idx=(J.idx-1+list.length)%list.length;renderJudge()};
+ $('#jnext').onclick=()=>{J.idx=(J.idx+1)%list.length;renderJudge()};
+ $('#jpass').onclick=()=>judgeSet('pass');
+ $('#jfail').onclick=()=>judgeSet('fail');
+ document.querySelectorAll('tr[data-slug]').forEach(r=>r.onclick=()=>{J.code=r.dataset.slug;J.idx=0;renderJudge()});
+}
 function renderProgress(){
  const modes=Object.entries(patterns);
  const done=Object.values(ann).filter(r=>r.reviewed).length;
@@ -195,7 +305,7 @@ function renderMap(){
 function render(){
  const list=ids(),i=list.indexOf(cur);$('#pos').textContent=i>=0?`${i+1} of ${list.length}`:'outside sample';
  const left=list.filter(id=>!rec(id).reviewed).length;$('#count').textContent=`${left} of ${list.length} unreviewed`;
- ({trace:renderTrace,map:renderMap,progress:renderProgress})[view]();
+ ({trace:renderTrace,axial:renderAxial,judge:renderJudge,map:renderMap,progress:renderProgress})[view]();
 }
 function show(v){view=v;document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('on',b.dataset.view===v));render();scrollTo(0,0)}
 function step(d){const list=ids(),i=list.indexOf(cur);cur=list[i<0?0:(i+d+list.length)%list.length];show('trace')}
@@ -205,10 +315,12 @@ $('#prev').onclick=()=>step(-1);$('#next').onclick=()=>step(1);$('#scope').oncha
 $('#jump').onkeydown=e=>{if(e.key==='Enter'&&T[e.target.value.trim()]){go(e.target.value.trim());e.target.value='';e.target.blur()}};
 document.addEventListener('keydown',e=>{if(pending||e.target.matches('input,select')||e.metaKey||e.ctrlKey||e.altKey)return;
  if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1);if(view!=='trace')return;
- if(e.key==='r')$('#rev').click();if(e.key==='n'){e.preventDefault();$('#whole').click()}});
+ if(e.key==='r')$('#rev').click();if(e.key==='n'){e.preventDefault();$('#whole').click()}
+ if(view==='judge'){if(e.key==='p'||e.key==='P')judgeSet('pass');if(e.key==='f'||e.key==='F')judgeSet('fail');if(e.key==='ArrowRight')$('#jnext')&&$('#jnext').click();if(e.key==='ArrowLeft')$('#jprev')&&$('#jprev').click()}});
 addEventListener('resize',layout);
 (async()=>{
- [D,graph,samples,ann,patterns,sugg]=await Promise.all(['records','graph','samples','annotations','patterns','suggestions'].map(get));
+ [D,graph,samples,ann,patterns,sugg,axial,axialLinks]=await Promise.all(['records','graph','samples','annotations','patterns','suggestions','axial_codes','axial_links'].map(get));
+ await loadJudge();
  T=Object.fromEntries(D.traces.map(t=>[t.id,t]));cur=samples[0].id;
  const backup=JSON.parse(localStorage.getItem(backupKey())||'{}');
  // Never re-upload a backup silently.
