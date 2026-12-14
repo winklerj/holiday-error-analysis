@@ -160,6 +160,40 @@ def judge_set(slug: str, tid: str, value: str) -> dict:
     return {"ok": True}
 
 
+def judge_set_many(slug: str, tid: str, values: dict) -> dict:
+    """values = {code_slug: "pass"|"fail"} for the given trace."""
+    labels = read("judge_labels")
+    for code_slug, value in values.items():
+        if value not in ("pass", "fail"):
+            return {"error": f"bad value for {code_slug}"}
+        labels.setdefault(code_slug, {})[tid] = value
+    save("judge_labels", labels)
+    return {"ok": True, "set": len(values)}
+
+
+def axial_quick(code: dict, evidence: str = "") -> dict:
+    """Add a new active axial code on the fly (e.g. while judging) and link the trace."""
+    if not code.get("name") or not code.get("definition") or not code.get("slug"):
+        return {"error": "name, definition, and slug are required"}
+    codes = read("axial_codes")
+    for c in codes:
+        if c["slug"] == code["slug"]:
+            return {"error": f"slug already exists: {code['slug']}"}
+    new = {"id": code["slug"], "slug": code["slug"], "name": code["name"],
+           "definition": code["definition"], "status": "active", "trace_ids": []}
+    if code.get("trace_id"):
+        new["trace_ids"].append(code["trace_id"])
+    codes.append(new)
+    save("axial_codes", codes)
+    if code.get("trace_id"):
+        links = read("axial_links")
+        entry = {"axial_code_id": code["slug"], "slug": code["slug"], "name": code["name"],
+                 "evidence_quote": evidence or ""}
+        links.setdefault(code["trace_id"], []).append(entry)
+        save("axial_links", links)
+    return {"ok": True, "code": new}
+
+
 def judge_stats() -> dict:
     """Per-code tallies: labeled, pass, fail, error rate, plus progress over all traces."""
     labels = read("judge_labels")
@@ -235,9 +269,14 @@ class Handler(BaseHTTPRequestHandler):
             if body.get("value") not in ("pass", "fail"):
                 return {"error": "value must be pass or fail"}
             return judge_set(body["slug"], body["trace_id"], body["value"])
+        if action == "set_many":
+            return judge_set_many(body["slug"], body["trace_id"], body.get("values", {}))
         if action == "stats":
             return judge_stats()
         return {"error": f"unknown judge action {action}"}
+
+    def axial_quick_add(self, body: dict):
+        return axial_quick(body, body.get("evidence", ""))
 
     def axial(self, action: str, body: dict):
         codes = read("axial_codes")
@@ -282,6 +321,8 @@ class Handler(BaseHTTPRequestHandler):
         with LOCK:
             if self.path.startswith("/api/judge/"):
                 result = self.judge(self.path.removeprefix("/api/judge/"), body)
+            elif self.path == "/api/axial/quick":
+                result = self.axial_quick_add(body)
             elif self.path.startswith("/api/axial/"):
                 result = self.axial(self.path.removeprefix("/api/axial/"), body)
                 if "error" in result:

@@ -205,8 +205,10 @@ function renderAxial(){
  document.querySelectorAll('.axdel').forEach(b=>b.onclick=()=>axialPost('delete',{id:b.dataset.id}));
  document.querySelectorAll('[data-go]').forEach(el=>el.onclick=e=>{e.preventDefault();go(el.dataset.go)});
 }
-let J={code:null,idx:0,labels:{},stats:null};
+let J={code:null,idx:0,labels:{},stats:null,sel:null};
 async function loadJudge(){J.stats=await get('judge/stats');J.labels=await get('judge_labels')}
+function judgeSaveNext(){const n=$('#jnext');if(n)n.click()}
+function judgeToggle(i){const active=axial.filter(c=>c.status==='active');const c=active[i];if(c){J.sel.has(c.slug)?J.sel.delete(c.slug):J.sel.add(c.slug);renderJudge()}}
 async function judgeSet(value){
  await post('judge/set',{slug:J.code,trace_id:Jcur(),value});
  await loadJudge();renderJudge();
@@ -215,10 +217,11 @@ function Jcur(){const list=D.traces.map(t=>t.id);return list[J.idx]||list[0]}
 function renderJudge(){
  const active=axial.filter(c=>c.status==='active');
  if(!active.length){$('#main').innerHTML='<p class="muted">No active axial codes. Go to the <b>Axial codes</b> tab and accept at least one first.</p>';return}
- if(!J.code||!active.some(c=>c.slug===J.code))J.code=active[0].slug;
  const s=J.stats||{per_code:[],total_traces:D.traces.length,labeled_traces:0};
  const total=D.traces.length;
  const code=active.find(c=>c.slug===J.code);
+ // Multi-select state: J.sel = Set of code slugs marked FAIL for the current trace.
+ if(!J.sel)J.sel=new Set();
  // Dashboard: big-number stats across all codes.
  const totalLabeled=Object.values(J.labels).reduce((a,b)=>a+Object.keys(b).length,0);
  const totalFails=Object.values(J.labels).reduce((a,b)=>a+Object.values(b).filter(v=>v==='fail').length,0);
@@ -250,13 +253,27 @@ function renderJudge(){
      <div style="background:${r.error_rate==null?'#d1d5db':'#dc2626'};height:100%;border-radius:3px;width:${r.error_rate==null?0:Math.min(100,r.error_rate*100)}%"></div>
     </div><span class="muted" style="font-size:12px">${r.error_rate==null?'—':(r.error_rate*100).toFixed(0)+'%'}</span></td>
   </tr>`).join('')}</table>
-  <h3>Labeling: <b>${esc(code.name)}</b></h3>
-  <p class="muted">${esc(code.definition)} — answer for each trace, then move on. Labels save as you go.</p>
+  <h3>Label this trace against every code</h3>
+  <p class="muted">Toggle each failure mode that applies — a trace can fail several. Keyboard: <b>1–${Math.min(9,active.length)}</b> toggle, <b>Space</b> save &amp; next, <b>&larr;/&rarr;</b> move. Click rows too.</p>
+  <table style="margin:10px 0"><tr><th style="width:30px">#</th><th>Code</th><th>Question</th><th style="text-align:center">Verdict</th></tr>
+  ${active.map((c,i)=>{const sel=J.sel.has(c.slug);const cur=(J.labels[c.slug]||{})[Jcur()];
+    return `<tr class="jrow" data-slug="${esc(c.slug)}" style="cursor:pointer;${sel?'background:#fef2f2;':''}">
+    <td class="muted">${i+1}</td>
+    <td><b>${esc(c.name)}</b></td>
+    <td class="muted">${esc(c.definition)}</td>
+    <td style="text-align:center"><span style="font-weight:700;color:${sel?'#dc2626':'#16a34a'}">${sel?'FAIL':'PASS'}</span>${cur&&cur!== (sel?'fail':'pass')?' <span class="muted" style="font-size:11px">(saved)</span>':''}</td>
+   </tr>`}).join('')}</table>
   <div style="display:flex;gap:8px;align-items:center;margin:10px 0">
-   <button id="jprev">&larr;</button><span id="jpos" class="muted"></span><button id="jnext">Next &rarr;</button>
+   <button id="jprev">&larr;</button><span id="jpos" class="muted"></span><button id="jnext">Save &amp; next (Space)</button>
    <span class="spacer"></span>
-   <button id="jpass" style="background:#16a34a;color:#fff;border-color:#16a34a">Pass (P)</button>
-   <button id="jfail" style="background:#dc2626;color:#fff;border-color:#dc2626">Fail (F)</button>
+   <button id="jadd" style="background:#2563eb;color:#fff;border-color:#2563eb">+ New code for this trace</button>
+  </div>
+  <div id="jaddform" style="display:none;background:#fff;border:1px solid #2563eb;border-radius:8px;padding:12px;margin:10px 0">
+   <p class="muted">New failure mode not in the rubric. It becomes a new active code and gets linked to this trace.</p>
+   <input id="an" placeholder="Name (e.g. Wrong tone for the audience)" style="width:100%;margin:4px 0">
+   <input id="ad" placeholder="Definition — the yes/no question" style="width:100%;margin:4px 0">
+   <input id="ae" placeholder="Evidence quote from this trace (optional)" style="width:100%;margin:4px 0">
+   <button id="asave" style="background:#2563eb;color:#fff;border-color:#2563eb;margin-top:6px">Add code &amp; link to ${esc(Jcur())}</button>
   </div>
   <div id="jtrace"></div>
   <p class="muted" style="margin-top:14px;max-width:760px">These Pass/Fail labels, across all traces and codes, are the human-labeled dataset. An LLM-as-a-Judge is written per code (binary, one failure mode, few-shot examples from here) and validated against these labels (train/dev/test, TPR &amp; TNR &gt; 90%) before it scores new traces automatically.</p>`;
@@ -270,12 +287,28 @@ function renderJudge(){
   ${((J.labels[J.code]||{})[Jcur()]||'')?`<div class="muted" style="margin-top:8px">Current label: <b style="color:${J.labels[J.code][Jcur()]==='fail'?'#dc2626':'#16a34a'}">${(J.labels[J.code]||{})[Jcur()]}</b> — click Pass/Fail to change</div>`:'<div class="muted" style="margin-top:8px">Unlabeled</div>'}
  </div>`;
  const list=D.traces.map(t=>t.id);
- $('#jpos').textContent=`${J.idx+1} of ${list.length} · ${Jcur()}`;
- $('#jprev').onclick=()=>{J.idx=(J.idx-1+list.length)%list.length;renderJudge()};
- $('#jnext').onclick=()=>{J.idx=(J.idx+1)%list.length;renderJudge()};
- $('#jpass').onclick=()=>judgeSet('pass');
- $('#jfail').onclick=()=>judgeSet('fail');
- document.querySelectorAll('tr[data-slug]').forEach(r=>r.onclick=()=>{J.code=r.dataset.slug;J.idx=0;renderJudge()});
+ $('#jpos').textContent=`${J.idx+1} of ${list.length} · ${Jcur()}  ·  ${J.sel.size} fail(s)`;
+ // Toggle a code in the multi-select.
+ function toggle(slug){J.sel.has(slug)?J.sel.delete(slug):J.sel.add(slug);renderJudge()}
+ // Save current multi-select as labels (pass for unselected, fail for selected), then move on.
+ async function saveNext(){
+  const values={};active.forEach(c=>values[c.slug]=J.sel.has(c.slug)?'fail':'pass');
+  await post('judge/set_many',{slug:J.code,trace_id:Jcur(),values});
+  await loadJudge();J.sel=new Set();J.idx=(J.idx+1)%list.length;renderJudge();
+ }
+ $('#jprev').onclick=()=>{J.idx=(J.idx-1+list.length)%list.length;J.sel=new Set();renderJudge()};
+ $('#jnext').onclick=saveNext;
+ document.querySelectorAll('tr.jrow').forEach(r=>r.onclick=()=>toggle(r.dataset.slug));
+ $('#jadd').onclick=()=>{$('#jaddform').style.display=$('#jaddform').style.display==='none'?'block':'none'};
+ $('#asave').onclick=async()=>{
+  const name=$('#an').value.trim(),definition=$('#ad').value.trim(),evidence=$('#ae').value.trim();
+  if(!name||!definition){alert('Name and definition are required');return}
+  const slug=name.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,40)||('code_'+Date.now());
+  const r=await post('axial/quick',{slug,name,definition,evidence,trace_id:Jcur()});
+  if(r.error){alert(r.error);return}
+  await Promise.all([loadAxial(),loadJudge()]);
+  J.sel=new Set();J.idx=(J.idx+1)%list.length;renderJudge();
+ };
 }
 function renderProgress(){
  const modes=Object.entries(patterns);
@@ -316,7 +349,13 @@ $('#jump').onkeydown=e=>{if(e.key==='Enter'&&T[e.target.value.trim()]){go(e.targ
 document.addEventListener('keydown',e=>{if(pending||e.target.matches('input,select')||e.metaKey||e.ctrlKey||e.altKey)return;
  if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1);if(view!=='trace')return;
  if(e.key==='r')$('#rev').click();if(e.key==='n'){e.preventDefault();$('#whole').click()}
- if(view==='judge'){if(e.key==='p'||e.key==='P')judgeSet('pass');if(e.key==='f'||e.key==='F')judgeSet('fail');if(e.key==='ArrowRight')$('#jnext')&&$('#jnext').click();if(e.key==='ArrowLeft')$('#jprev')&&$('#jprev').click()}});
+ if(view==='judge'){
+  if(e.key===' '){e.preventDefault();judgeSaveNext();return}
+  if(e.key==='ArrowRight'){$('#jnext')&&$('#jnext').click();return}
+  if(e.key==='ArrowLeft'){$('#jprev')&&$('#jprev').click();return}
+  const n=parseInt(e.key,10);
+  if(n>=1&&n<=9){judgeToggle(n-1);return}
+ }});
 addEventListener('resize',layout);
 (async()=>{
  [D,graph,samples,ann,patterns,sugg,axial,axialLinks]=await Promise.all(['records','graph','samples','annotations','patterns','suggestions','axial_codes','axial_links'].map(get));
